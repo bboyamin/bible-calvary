@@ -1,0 +1,24 @@
+{
+  "name": "샬롬 바이블 - 갈보리 은혜와 평안의 성경",
+  "short_name": "샬롬바이블",
+  "description": "갈보리 은혜의 66권 개역개정 성경통독, 말씀 릴스, AI 묵상, 새찬송가 645장 악보 및 반주",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0B2228",
+  "theme_color": "#10323B",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

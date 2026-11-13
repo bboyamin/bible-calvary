@@ -1,0 +1,185 @@
+<div id="modalPitchPipe" class="modal-overlay hidden" ontouchstart="app.unlockMobileAudio()" onclick="if(event.target===this) app.closePitchPipeModal()">
+    <div class="modal-card modal-pitch-pipe">
+      <!-- 1. 모달 헤더 -->
+      <div class="modal-header pitch-modal-header">
+        <div class="pitch-modal-title-group">
+          <div class="pitch-title-badge">
+            <span class="pitch-title-icon">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 18V5l12-2v13"></path>
+                <circle cx="6" cy="18" r="3"></circle>
+                <circle cx="18" cy="16" r="3"></circle>
+              </svg>
+            </span>
+            <span class="pitch-title-main">첫 음 조율 피치 건반</span>
+          </div>
+          <p class="pitch-modal-sub">찬양 전 내 파트 첫 음을 찾아 정확한 음정을 맞춰보세요</p>
+        </div>
+        <button type="button" class="btn-close-modal" onclick="app.closePitchPipeModal()" title="닫기">✕</button>
+      </div>
+
+      <div class="modal-body pitch-modal-body">
+        <!-- 2. 파트별 첫 음 원터치 프리셋 칩 -->
+        <div class="pitch-preset-section">
+          <div class="pitch-preset-header">
+            <span class="pitch-preset-title">파트별 첫 음 & 기준음 (원터치 청음)</span>
+          </div>
+          <div class="pitch-preset-chips">
+            <button type="button" class="pitch-chip chip-soprano" id="chip_soprano" onclick="app.playPartPreset('soprano')" title="소프라노 고음역 기준 (C5)">
+              <span class="chip-part-dot"></span>
+              <span class="chip-part-name">소프라노</span>
+              <span class="chip-note-name">높은 도 · C5</span>
+            </button>
+            <button type="button" class="pitch-chip chip-alto" id="chip_alto" onclick="app.playPartPreset('alto')" title="알토 중음역 기준 (A4 / 440Hz)">
+              <span class="chip-part-dot"></span>
+              <span class="chip-part-name">알토</span>
+              <span class="chip-note-name">라 · A4</span>
+            </button>
+            <button type="button" class="pitch-chip chip-tenor" id="chip_tenor" onclick="app.playPartPreset('tenor')" title="테너 남성고음역 기준 (C4)">
+              <span class="chip-part-dot"></span>
+              <span class="chip-part-name">테너</span>
+              <span class="chip-note-name">가온 도 · C4</span>
+            </button>
+            <button type="button" class="pitch-chip chip-bass" id="chip_bass" onclick="app.playPartPreset('bass')" title="베이스 저음역 기준 (C3)">
+              <span class="chip-part-dot"></span>
+              <span class="chip-part-name">베이스</span>
+              <span class="chip-note-name">낮은 도 · C3</span>
+            </button>
+            <button type="button" class="pitch-chip chip-ref" id="chip_ref440" onclick="app.playPartPreset('ref440')" title="국제 표준 조율 기준음 (A4 440Hz)">
+              <span class="chip-part-dot"></span>
+              <span class="chip-part-name">표준 조율음</span>
+              <span class="chip-note-name">440Hz · A4</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. 실시간 디지털 음계 & 주파수 모니터 전광판 -->
+        <div class="pitch-display-screen" id="pitchDisplayScreen">
+          <div class="pitch-screen-left">
+            <div class="pitch-note-korean" id="pitchNoteKorean">가온 도</div>
+            <div class="pitch-note-english" id="pitchNoteEnglish">C4 <span class="pitch-octave-tag" id="pitchOctaveTag">4 옥타브</span></div>
+          </div>
+          <div class="pitch-screen-center">
+            <div class="pitch-sound-wave" id="pitchSoundWave">
+              <span class="p-wave-bar"></span>
+              <span class="p-wave-bar"></span>
+              <span class="p-wave-bar"></span>
+              <span class="p-wave-bar"></span>
+              <span class="p-wave-bar"></span>
+            </div>
+            <div class="pitch-timbre-indicator" id="pitchTimbreIndicator">🎹 맑은 피아노</div>
+          </div>
+          <div class="pitch-screen-right">
+            <div class="pitch-freq-label">소리 주파수</div>
+            <div class="pitch-freq-value" id="pitchFreqValue">261.63 <span class="freq-unit">Hz</span></div>
+          </div>
+        </div>
+
+        <!-- 4. 음색 선택 & 옥타브 제어 툴바 -->
+        <div class="pitch-toolbar">
+          <div class="pitch-toolbar-group">
+            <span class="toolbar-label">악기 음색</span>
+            <div class="pitch-timbre-pills">
+              <button type="button" class="btn-timbre-pill active" id="btnTimbrePiano" onclick="app.setPitchTimbre('piano')">
+                피아노
+              </button>
+              <button type="button" class="btn-timbre-pill" id="btnTimbreOrgan" onclick="app.setPitchTimbre('organ')">
+                오르간
+              </button>
+            </div>
+          </div>
+
+          <div class="pitch-toolbar-group">
+            <span class="toolbar-label">음역대 (옥타브)</span>
+            <div class="pitch-octave-stepper">
+              <button type="button" class="btn-octave-step" onclick="app.shiftPitchOctave(-1)" id="btnOctaveDown" title="한 옥타브 낮게">
+                ◀ 낮게
+              </button>
+              <span class="pitch-octave-readout" id="pitchCurrentOctaveLabel">4 옥타브 (가온 보통)</span>
+              <button type="button" class="btn-octave-step" onclick="app.shiftPitchOctave(1)" id="btnOctaveUp" title="한 옥타브 높게">
+                높게 ▶
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. 1옥타브 실물감 3D 피아노 건반 -->
+        <div class="piano-keyboard-wrapper">
+          <div class="piano-keyboard" id="pianoKeyboard">
+            <!-- 흰건반 8개 -->
+            <div class="white-keys-container">
+              <button type="button" class="piano-key white-key" id="pkey_0" data-note-index="0" onmousedown="app.handlePianoKeyStart(0, event)" ontouchstart="app.handlePianoKeyStart(0, event)">
+                <span class="key-eng-label" id="lbl_eng_0">C4</span>
+                <span class="key-solfege-label">도</span>
+              </button>
+              <button type="button" class="piano-key white-key" id="pkey_2" data-note-index="2" onmousedown="app.handlePianoKeyStart(2, event)" ontouchstart="app.handlePianoKeyStart(2, event)">
+                <span class="key-eng-label" id="lbl_eng_2">D4</span>
+                <span class="key-solfege-label">레</span>
+              </button>
+              <button type="button" class="piano-key white-key" id="pkey_4" data-note-index="4" onmousedown="app.handlePianoKeyStart(4, event)" ontouchstart="app.handlePianoKeyStart(4, event)">
+                <span class="key-eng-label" id="lbl_eng_4">E4</span>
+                <span class="key-solfege-label">미</span>
+              </button>
+              <button type="button" class="piano-key white-key" id="pkey_5" data-note-index="5" onmousedown="app.handlePianoKeyStart(5, event)" ontouchstart="app.handlePianoKeyStart(5, event)">
+                <span class="key-eng-label" id="lbl_eng_5">F4</span>
+                <span class="key-solfege-label">파</span>
+              </button>
+              <button type="button" class="piano-key white-key" id="pkey_7" data-note-index="7" onmousedown="app.handlePianoKeyStart(7, event)" ontouchstart="app.handlePianoKeyStart(7, event)">
+                <span class="key-eng-label" id="lbl_eng_7">G4</span>
+                <span class="key-solfege-label">솔</span>
+              </button>
+              <button type="button" class="piano-key white-key" id="pkey_9" data-note-index="9" onmousedown="app.handlePianoKeyStart(9, event)" ontouchstart="app.handlePianoKeyStart(9, event)">
+                <span class="key-eng-label" id="lbl_eng_9">A4</span>
+                <span class="key-solfege-label">라</span>
+              </button>
+              <button type="button" class="piano-key white-key" id="pkey_11" data-note-index="11" onmousedown="app.handlePianoKeyStart(11, event)" ontouchstart="app.handlePianoKeyStart(11, event)">
+                <span class="key-eng-label" id="lbl_eng_11">B4</span>
+                <span class="key-solfege-label">시</span>
+              </button>
+              <button type="button" class="piano-key white-key" id="pkey_12" data-note-index="12" onmousedown="app.handlePianoKeyStart(12, event)" ontouchstart="app.handlePianoKeyStart(12, event)">
+                <span class="key-eng-label" id="lbl_eng_12">C5</span>
+                <span class="key-solfege-label">높은도</span>
+              </button>
+            </div>
+
+            <!-- 검은건반 5개 -->
+            <div class="black-keys-container">
+              <button type="button" class="piano-key black-key black-key-1" id="pkey_1" data-note-index="1" onmousedown="app.handlePianoKeyStart(1, event)" ontouchstart="app.handlePianoKeyStart(1, event)">
+                <span class="black-key-label" id="lbl_eng_1">C#4</span>
+              </button>
+              <button type="button" class="piano-key black-key black-key-2" id="pkey_3" data-note-index="3" onmousedown="app.handlePianoKeyStart(3, event)" ontouchstart="app.handlePianoKeyStart(3, event)">
+                <span class="black-key-label" id="lbl_eng_3">D#4</span>
+              </button>
+              <button type="button" class="piano-key black-key black-key-3" id="pkey_6" data-note-index="6" onmousedown="app.handlePianoKeyStart(6, event)" ontouchstart="app.handlePianoKeyStart(6, event)">
+                <span class="black-key-label" id="lbl_eng_6">F#4</span>
+              </button>
+              <button type="button" class="piano-key black-key black-key-4" id="pkey_8" data-note-index="8" onmousedown="app.handlePianoKeyStart(8, event)" ontouchstart="app.handlePianoKeyStart(8, event)">
+                <span class="black-key-label" id="lbl_eng_8">G#4</span>
+              </button>
+              <button type="button" class="piano-key black-key black-key-5" id="pkey_10" data-note-index="10" onmousedown="app.handlePianoKeyStart(10, event)" ontouchstart="app.handlePianoKeyStart(10, event)">
+                <span class="black-key-label" id="lbl_eng_10">A#4</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. 친절한 사용 팁 바 -->
+        <div class="pitch-footer-tip">
+          <span class="pitch-tip-icon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="pitch-tip-svg"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          </span>
+          <span class="pitch-tip-text">건반이나 파트 버튼을 누르면 첫 음이 울립니다. (소리가 안 날 때는 스마트폰 측면 무음 스위치 및 미디어 볼륨을 확인해 주세요)</span>
+        </div>
+      </div>
+
+      <!-- 7. 하단 닫기 바 -->
+      <div class="form-actions pitch-modal-actions">
+        <button type="button" class="pitch-btn-done" onclick="app.closePitchPipeModal()">
+          건반 닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 📖 성경 말씀 묵상 릴스 전체화면 뷰 (Bible Reels & K-EXAONE 2.5 AI) -->
+  

@@ -1,0 +1,15 @@
+{
+  "name": "bible-calvary",
+  "version": "1.0.0",
+  "description": "샬롬 바이블 (Shalom Bible) - 성경통독, 말씀릴스, AI 묵상, 새찬송가 645장",
+  "main": "local_server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node local_server.js",
+    "dev": "node local_server.js"
+  },
+  "keywords": ["bible", "hymn", "meditation", "ai", "pwa", "korean"],
+  "author": "Calvary Church",
+  "license": "MIT"
+}
+
