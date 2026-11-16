@@ -109,7 +109,8 @@ class ShalomBibleApp {
     this._speechQueueToken = 0;
     this.isSpeakingVerse = false;
 
-    // 📖 NIV 영어 성경 대조 상태 (현재 열람 중인 권/장에만 한정 적용)
+    // 📖 NIV 영어 성경 대조 전역 상태 (모든 권/장/절 일괄 대조 및 영구 기억)
+    this.isNivGlobalMode = (localStorage.getItem('calvary_bible_niv_mode') === 'true');
     this.activeNivChapter = null;
     this.bibleNivDb = null;
     this.openedNivVerses = new Set();
@@ -139,17 +140,21 @@ class ShalomBibleApp {
       }
     }
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js?v=424').then(reg => {
+      navigator.serviceWorker.register('sw.js?v=426').then(reg => {
         reg.update();
       }).catch(err => console.log('SW fail:', err));
     }
 
     // 병렬 데이터 로드 (오류 발생 시에도 안전하게 화면 렌더링 지속)
+    const initLoads = [
+      this.loadBibleFullDb().catch(err => console.warn('Bible DB 로드 비동기 대기:', err)),
+      this.loadHymnsData().catch(err => console.warn('Hymns 로드 비동기 대기:', err))
+    ];
+    if (this.isNivGlobalMode) {
+      initLoads.push(this.loadBibleNivDb().catch(err => console.warn('NIV DB 로드 비동기 대기:', err)));
+    }
     try {
-      await Promise.allSettled([
-        this.loadBibleFullDb().catch(err => console.warn('Bible DB 로드 비동기 대기:', err)),
-        this.loadHymnsData().catch(err => console.warn('Hymns 로드 비동기 대기:', err))
-      ]);
+      await Promise.allSettled(initLoads);
     } catch (e) {}
 
     // 초기 화면 렌더링
@@ -2593,14 +2598,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     return this.bibleNivDb;
   }
 
-  // 뷰포트에 표시된 구절들의 NIV 텍스트 동기화 및 슬라이드다운 상태 갱신 (현재 권/장에 한정)
+  // 뷰포트에 표시된 구절들의 NIV 텍스트 동기화 및 슬라이드다운 상태 갱신
   updateNivVersesInView() {
     if (!this.bibleNivDb || !this.currentReaderBook || !this.currentReaderChapter) return;
     const nivBookData = this.bibleNivDb[this.currentReaderBook];
     if (!nivBookData || !nivBookData[this.currentReaderChapter - 1]) return;
     const nivVerses = nivBookData[this.currentReaderChapter - 1];
     const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
-    const isChNivActive = (this.activeNivChapter === chKey);
+    const isNivActive = Boolean(this.isNivGlobalMode || (this.activeNivChapter === chKey));
 
     nivVerses.forEach((nivText, idx) => {
       const vNum = idx + 1;
@@ -2611,7 +2616,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       const container = document.getElementById(`bniv_${vNum}`);
       if (container) {
         const vKey = `${chKey}_${vNum}`;
-        const shouldBeOpen = isChNivActive || this.openedNivVerses.has(vKey);
+        const shouldBeOpen = isNivActive || this.openedNivVerses.has(vKey);
         container.classList.toggle('is-open', shouldBeOpen);
       }
     });
@@ -2719,6 +2724,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }
     }
 
+    if (this.isNivGlobalMode && !this.bibleNivDb) {
+      try {
+        await this.loadBibleNivDb();
+      } catch (err) {
+        console.warn('NIV DB 로드 오류:', err);
+      }
+    }
+
     if (loadingEl) loadingEl.classList.add('hidden');
     this.renderBibleReaderChapter(book, chapter, targetVerse, sourceItem, 0, autoSelect);
 
@@ -2776,14 +2789,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (verseListEl) {
       const nivBookData = (this.bibleNivDb && this.bibleNivDb[book]) ? this.bibleNivDb[book][chapter - 1] : null;
       const chKey = `${book}_${chapter}`;
-      const isChNivActive = (this.activeNivChapter === chKey);
+      const isNivActive = Boolean(this.isNivGlobalMode || (this.activeNivChapter === chKey));
 
       verseListEl.innerHTML = verses.map((verseText, idx) => {
         const vNum = idx + 1;
         const isTarget = targetVerse && vNum === targetVerse;
         const nivText = (nivBookData && nivBookData[idx]) ? nivBookData[idx] : '';
         const vKey = `${chKey}_${vNum}`;
-        const isNivOpen = isChNivActive || this.openedNivVerses.has(vKey);
+        const isNivOpen = isNivActive || this.openedNivVerses.has(vKey);
 
         return `
           <div class="bible-reader-verse ${isTarget ? 'is-target' : ''}" id="bverse_${vNum}" onclick="app.onBibleVerseClick('${book}', ${chapter}, ${vNum}, event)">
@@ -2805,8 +2818,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
       this.syncNivSubToolbarButton();
 
-      // 만약 현재 장이 NIV 활성인데 아직 DB가 로드되지 않았다면 비동기로 로드 후 텍스트 채우기
-      if (isChNivActive && !this.bibleNivDb) {
+      // 만약 NIV 활성인데 아직 DB가 로드되지 않았다면 비동기로 로드 후 텍스트 채우기
+      if (isNivActive && !this.bibleNivDb) {
         this.loadBibleNivDb().then(() => this.updateNivVersesInView());
       }
     }
@@ -2888,8 +2901,10 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
   navBibleReaderChapterWithAnim(dir) {
     this.clearVerseSelection();
-    this.activeNivChapter = null;
-    this.openedNivVerses.clear();
+    if (!this.isNivGlobalMode) {
+      this.activeNivChapter = null;
+      this.openedNivVerses.clear();
+    }
     // 🌟 이전/다음 장 전환 시 항상 맨 상단(1절 및 장 제목)부터 보이도록 스크롤 즉시 초기화
     if ('scrollRestoration' in history) {
       history.scrollRestoration = 'manual';
@@ -3363,9 +3378,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
     });
 
-    // 📖 NIV 영어 대조 세그먼트 토글 동기화 (현재 열람 중인 권/장 기준)
-    const chKey = (this.currentReaderBook && this.currentReaderChapter) ? `${this.currentReaderBook}_${this.currentReaderChapter}` : '';
-    const isNiv = chKey ? (this.activeNivChapter === chKey) : false;
+    // 📖 NIV 영어 대조 세그먼트 토글 동기화 (전체 성경 전역 설정 기준)
+    const isNiv = Boolean(this.isNivGlobalMode);
     const badge = document.getElementById('bibleReaderNivBadge');
     if (badge) {
       badge.textContent = isNiv ? 'ON' : 'OFF';
@@ -3421,7 +3435,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     setTimeout(() => { this._suppressScrollClose = false; }, 400);
   }
 
-  // 📖 NIV 영어 대조 모드 설정 (현재 열람 중인 권/장만 한정 대조)
+  // 📖 NIV 영어 대조 모드 설정 (전체 성경 66권 모든 권/장/절 일괄 대조 및 영구 기억)
   async setBibleNivMode(enabled, e) {
     this.triggerHapticFeedback('light');
     if (e) {
@@ -3429,19 +3443,18 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       if (typeof e.preventDefault === 'function') e.preventDefault();
     }
     this._suppressScrollClose = true;
-    if (!this.currentReaderBook || !this.currentReaderChapter) return;
-    const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
+    this.isNivGlobalMode = Boolean(enabled);
+    localStorage.setItem('calvary_bible_niv_mode', enabled ? 'true' : 'false');
 
     if (enabled) {
-      this.activeNivChapter = chKey;
       if (!this.bibleNivDb) {
         await this.loadBibleNivDb();
       }
-      this.showToast(`${this.currentReaderBook} ${this.currentReaderChapter}장 NIV 대조 열림`);
+      this.showToast('NIV 영어 성경 대조 활성화 (모든 성경 말씀 적용)');
     } else {
       this.activeNivChapter = null;
       this.openedNivVerses.clear();
-      this.showToast('개역개정 단독 보기 모드');
+      this.showToast('개역개정 단독 보기 모드 (영어 성경 꺼짐)');
     }
 
     this.updateNivVersesInView();
@@ -3451,18 +3464,13 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   async toggleBibleNivMode(e) {
-    if (!this.currentReaderBook || !this.currentReaderChapter) return;
-    const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
-    const isCurrentlyActive = (this.activeNivChapter === chKey);
-    await this.setBibleNivMode(!isCurrentlyActive, e);
+    await this.setBibleNivMode(!this.isNivGlobalMode, e);
   }
 
   syncNivSubToolbarButton() {
     const btn = document.getElementById('btnSubToolbarNivToggle');
-    if (!btn || !this.currentReaderBook || !this.currentReaderChapter) return;
-    const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
-    const isActive = (this.activeNivChapter === chKey);
-    btn.classList.toggle('active', isActive);
+    if (!btn) return;
+    btn.classList.toggle('active', Boolean(this.isNivGlobalMode));
   }
 
   closeBibleReader() {
@@ -3678,10 +3686,11 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const container = document.getElementById(`bniv_${vNum}`);
     const isOpen = (forcedState !== null) ? forcedState : (
       (container && container.classList.contains('is-open')) ||
+      this.isNivGlobalMode ||
       (this.activeNivChapter === chKey) ||
       this.openedNivVerses.has(vKey)
     );
-    btn.classList.toggle('active', isOpen);
+    btn.classList.toggle('active', Boolean(isOpen));
   }
 
   formatSavedDateTime(ts) {

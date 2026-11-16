@@ -8739,11 +8739,13 @@ body.theme-forest .bible-reader-overlay,
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 7px 4px;
+  padding: 6px 8px;
+  margin: 1px 0;
   border-radius: 8px;
-  transition: all 0.18s ease;
+  transition: background 0.18s ease;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
 }
 
 .bible-reader-verse:hover {
@@ -8888,14 +8890,14 @@ body.theme-forest .bible-verse-niv-tag {
   color: #F59E0B !important;
 }
 
-/* ✨ 릴스에서 본문으로 진입했을 때 해당 구절 자동 선택 하이라이트 (인위적인 세로 바 없이 우아한 조판 하이라이트) */
+/* ✨ 릴스에서 본문으로 진입했을 때 해당 구절 자동 선택 하이라이트 (선택 전/후 줄바꿈 및 들여쓰기 변화 방지) */
 .bible-reader-verse.is-target {
   background: var(--reader-target-bg, rgba(245, 158, 11, 0.12)) !important;
   border: none !important;
   border-left: none !important;
-  border-radius: 10px !important;
-  padding: 7px 10px !important;
-  margin: 2px 0 !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+  margin: 1px 0 !important;
   box-shadow: none !important;
 }
 
@@ -8913,14 +8915,14 @@ body.theme-forest .bible-verse-niv-tag {
   font-weight: inherit !important;
 }
 
-/* 📌 사용자가 직접 탭하여 선택한 구절 (인위적인 좌측 세로 바 없이 부드럽고 세련된 조판 하이라이트) */
+/* 📌 사용자가 직접 탭하여 선택한 구절 (선택 전/후 줄바꿈 및 들여쓰기 일체 변화 없이 깔끔한 배경 하이라이트만 적용) */
 .bible-reader-verse.is-selected {
   background: rgba(0, 0, 0, 0.035) !important;
   border: none !important;
   border-left: none !important;
-  border-radius: 10px !important;
-  padding: 7px 10px !important;
-  margin: 2px 0 !important;
+  border-radius: 8px !important;
+  padding: 6px 8px !important;
+  margin: 1px 0 !important;
   outline: none !important;
   box-shadow: none !important;
   transition: background 0.18s ease;
