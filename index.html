@@ -98,7 +98,7 @@
   </script>
 
   <!-- Stylesheet (밝고 세련된 프리미엄 바이블 스타일) -->
-  <link rel="stylesheet" href="css/styles.css?v=428">
+  <link rel="stylesheet" href="css/styles.css?v=429">
 </head>
 
 <body>
@@ -190,15 +190,22 @@
                 <span id="bibleReaderPrevSubLabel">이전</span>
               </button>
 
-              <button type="button" class="btn-bible-reader-book-picker" onclick="app.openBibleBookPicker()"
-                aria-label="성경 권 및 장/편 선택">
-                <span class="picker-book-icon">📖</span>
-                <span id="bibleReaderBookTitle" class="bible-reader-book-title"></span>
-                <svg class="bible-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none"
-                  stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </button>
+              <div class="btn-bible-reader-book-picker" id="pickerContainer">
+                <button type="button" id="btnChapterSpeech" class="picker-speaker-btn" onclick="app.toggleChapterSpeech(event)" title="장 전체 말씀 낭독 듣기" aria-label="장 전체 말씀 낭독 듣기">
+                  <svg id="iconChapterSpeech" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path class="speaker-wave-1" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path class="speaker-wave-2" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                  </svg>
+                </button>
+                <div class="picker-title-area" onclick="app.openBibleBookPicker()" role="button" tabindex="0" aria-label="성경 권 및 장/편 선택">
+                  <span id="bibleReaderBookTitle" class="bible-reader-book-title"></span>
+                  <svg class="bible-picker-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </div>
+              </div>
 
 
               <button type="button" class="btn-sub-nav-chapter" onclick="app.navBibleReaderChapter(1)" title="다음 장"
@@ -1360,7 +1367,7 @@
 
   <!-- Scripts -->
   <script src="js/bible-reels-data.js?v=412"></script>
-  <script src="js/app.js?v=428"></script>
+  <script src="js/app.js?v=429"></script>
 </body>
 
 </html>

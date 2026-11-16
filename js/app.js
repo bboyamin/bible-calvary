@@ -108,6 +108,7 @@ class ShalomBibleApp {
     this.ttsSpeed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
     this._speechQueueToken = 0;
     this.isSpeakingVerse = false;
+    this.isSpeakingChapter = false;
 
     // 📖 NIV 영어 성경 대조 전역 상태 (모든 권/장/절 일괄 대조 및 영구 기억)
     this.isNivGlobalMode = (localStorage.getItem('calvary_bible_niv_mode') === 'true');
@@ -141,7 +142,7 @@ class ShalomBibleApp {
       }
     }
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js?v=428').then(reg => {
+      navigator.serviceWorker.register('sw.js?v=429').then(reg => {
         reg.update();
       }).catch(err => console.log('SW fail:', err));
     }
@@ -2492,6 +2493,31 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     return book === '시편' ? '편' : '장';
   }
 
+  // 📖 성경 66권 영문 정식 명칭 및 장 타이틀 반환 (NIV 영문 대조용)
+  getBibleEnglishTitle(book, chapter) {
+    if (!book) return '';
+    const bookEnMap = {
+      '창세기': 'Genesis', '출애굽기': 'Exodus', '레위기': 'Leviticus', '민수기': 'Numbers', '신명기': 'Deuteronomy',
+      '여호수아': 'Joshua', '사사기': 'Judges', '룻기': 'Ruth', '사무엘상': '1 Samuel', '사무엘하': '2 Samuel',
+      '열왕기상': '1 Kings', '열왕기하': '2 Kings', '역대상': '1 Chronicles', '역대하': '2 Chronicles',
+      '에스라': 'Ezra', '느헤미야': 'Nehemiah', '에스더': 'Esther', '욥기': 'Job', '시편': 'Psalm',
+      '잠언': 'Proverbs', '전도서': 'Ecclesiastes', '아가': 'Song of Songs', '이사야': 'Isaiah',
+      '예레미야': 'Jeremiah', '예레미야애가': 'Lamentations', '에스겔': 'Ezekiel', '다니엘': 'Daniel',
+      '호세아': 'Hosea', '요엘': 'Joel', '아모스': 'Amos', '오바댜': 'Obadiah', '요나': 'Jonah',
+      '미가': 'Micah', '나훔': 'Nahum', '하박국': 'Habakkuk', '스바냐': 'Zephaniah', '학개': 'Haggai',
+      '스가랴': 'Zechariah', '말라기': 'Malachi',
+      '마태복음': 'Matthew', '마가복음': 'Mark', '누가복음': 'Luke', '요한복음': 'John', '사도행전': 'Acts',
+      '로마서': 'Romans', '고린도전서': '1 Corinthians', '고린도후서': '2 Corinthians', '갈라디아서': 'Galatians',
+      '에베소서': 'Ephesians', '빌립보서': 'Philippians', '골로새서': 'Colossians',
+      '데살로니가전서': '1 Thessalonians', '데살로니가후서': '2 Thessalonians',
+      '디모데전서': '1 Timothy', '디모데후서': '2 Timothy', '디도서': 'Titus', '빌레몬서': 'Philemon',
+      '히브리서': 'Hebrews', '야고보서': 'James', '베드로전서': '1 Peter', '베드로후서': '2 Peter',
+      '요한일서': '1 John', '요한이서': '2 John', '요한삼서': '3 John', '유다서': 'Jude', '요한계시록': 'Revelation'
+    };
+    const enName = bookEnMap[book] || book;
+    return chapter ? `${enName} ${chapter}` : enName;
+  }
+
   formatBookChapter(book, chapter) {
     if (!book) return '';
     return `${book} ${chapter}${this.getBibleChapterUnit(book)}`;
@@ -2635,6 +2661,25 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         container.classList.toggle('is-open', shouldBeOpen);
       }
     });
+
+    // 🌟 상단 바 및 본문 헤딩의 영어 성경 타이틀 실시간 병행 표시 갱신
+    const isNivActive = Boolean(this.isNivGlobalMode || (this.activeNivChapter === chKey));
+    const enTitle = this.getBibleEnglishTitle(this.currentReaderBook, this.currentReaderChapter);
+    const unit = this.getBibleChapterUnit(this.currentReaderBook);
+    const titleEl = document.getElementById('bibleReaderBookTitle');
+    const headingEl = document.getElementById('bibleReaderChapterHeading');
+
+    if (titleEl) {
+      titleEl.textContent = `${this.currentReaderBook} ${this.currentReaderChapter}${unit}`;
+    }
+    if (headingEl) {
+      if (isNivActive && enTitle) {
+        headingEl.innerHTML = `${this.currentReaderBook} ${this.currentReaderChapter}${unit}<span class="bible-reader-en-heading">${enTitle}</span>`;
+      } else {
+        headingEl.textContent = `${this.currentReaderBook} ${this.currentReaderChapter}${unit}`;
+      }
+    }
+
     this.syncNivSubToolbarButton();
   }
 
@@ -2687,6 +2732,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   async openBibleReader(book, chapter, targetVerse = null, sourceItem = null, autoSelect = false) {
+    this.stopChapterSpeech();
     const modal = document.getElementById('modalBibleReader');
     const loadingEl = document.getElementById('bibleReaderLoading');
     const verseListEl = document.getElementById('bibleReaderVerseList');
@@ -2782,10 +2828,22 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const prevLabel = document.getElementById('bibleReaderPrevLabel');
     const nextLabel = document.getElementById('bibleReaderNextLabel');
 
+    const chKey = `${book}_${chapter}`;
+    const isNivActive = Boolean(this.isNivGlobalMode || (this.activeNivChapter === chKey));
+    const enTitle = this.getBibleEnglishTitle(book, chapter);
+
     const isNT = this.isNewTestament(book);
     if (badgeEl) badgeEl.textContent = isNT ? '신약전서' : '구약전서';
-    if (titleEl) titleEl.textContent = `${book} ${chapter}${unit}`;
-    if (headingEl) headingEl.textContent = `${book} ${chapter}${unit}`;
+    if (titleEl) {
+      titleEl.textContent = `${book} ${chapter}${unit}`;
+    }
+    if (headingEl) {
+      if (isNivActive && enTitle) {
+        headingEl.innerHTML = `${book} ${chapter}${unit}<span class="bible-reader-en-heading">${enTitle}</span>`;
+      } else {
+        headingEl.textContent = `${book} ${chapter}${unit}`;
+      }
+    }
 
     this.clearVerseSelection();
     const bottomNav = document.querySelector('.bible-reader-bottom-nav');
@@ -2915,6 +2973,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   navBibleReaderChapterWithAnim(dir) {
+    this.stopChapterSpeech();
     this.clearVerseSelection();
     if (!this.isNivGlobalMode) {
       this.activeNivChapter = null;
@@ -3491,6 +3550,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   closeBibleReader() {
+    this.stopChapterSpeech();
     this.clearVerseSelection();
     this.closeBibleReaderSettingsPopover();
     this.closeBibleReaderSavedSheet();
@@ -4780,6 +4840,168 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       window.speechSynthesis.cancel();
     }
     this.resetVerseSpeechUI();
+  }
+
+  // ==========================================
+  // 🔊 장 전체 연속 말씀 낭독 (처음부터 끝까지 자동 연속 통독)
+  // ==========================================
+  toggleChapterSpeech(e) {
+    if (e) {
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+    }
+    this.triggerHapticFeedback('light');
+
+    if (this.isSpeakingChapter) {
+      this.stopChapterSpeech();
+      this.showToast('장 말씀 낭독을 정지했습니다.');
+      return;
+    }
+    this.startChapterSpeech();
+  }
+
+  stopChapterSpeech() {
+    this.isSpeakingChapter = false;
+    this._speechQueueToken++;
+
+    if (this.currentVerseAudio) {
+      try {
+        this.currentVerseAudio.pause();
+        this.currentVerseAudio.currentTime = 0;
+      } catch (e) {}
+      this.currentVerseAudio = null;
+    }
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+
+    // 낭독 하이라이트 해제
+    document.querySelectorAll('.bible-reader-verse.is-speaking-target').forEach(el => {
+      el.classList.remove('is-speaking-target');
+    });
+
+    const btn = document.getElementById('btnChapterSpeech');
+    if (btn) {
+      btn.classList.remove('is-speaking');
+      btn.setAttribute('title', '장 전체 말씀 낭독 듣기');
+      btn.setAttribute('aria-label', '장 전체 말씀 낭독 듣기');
+    }
+  }
+
+  async startChapterSpeech() {
+    if (!this.currentReaderBook || !this.currentReaderChapter || !this.bibleFullDb) return;
+    const book = this.currentReaderBook;
+    const chapter = this.currentReaderChapter;
+    const bookData = this.bibleFullDb[book];
+    if (!bookData || !bookData[chapter - 1]) return;
+    const verses = bookData[chapter - 1];
+    if (!verses || !verses.length) return;
+
+    // 단일 구절 낭독이 돌고 있었다면 정지
+    this.stopVerseSpeech();
+    this.stopChapterSpeech();
+
+    this.isSpeakingChapter = true;
+    const token = ++this._speechQueueToken;
+
+    const btn = document.getElementById('btnChapterSpeech');
+    if (btn) {
+      btn.classList.add('is-speaking');
+      btn.setAttribute('title', '말씀 낭독 정지');
+      btn.setAttribute('aria-label', '말씀 낭독 정지');
+    }
+
+    const unit = this.getBibleChapterUnit(book);
+    const gender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
+    const speed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
+
+    this.showToast(`${book} ${chapter}${unit} 전편 낭독을 시작합니다.`);
+
+    const playVerseAt = async (idx) => {
+      if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
+
+      if (idx >= verses.length) {
+        this.stopChapterSpeech();
+        this.showToast(`${book} ${chapter}${unit} 말씀 낭독이 은혜롭게 완료되었습니다.`);
+        return;
+      }
+
+      const vNum = idx + 1;
+      const rawText = verses[idx];
+      const cleanText = rawText.replace(/[\(\)\[\]"']/g, '').trim();
+
+      // 1절에는 권/장/절 포함, 2절부터는 절 번호와 본문만 정갈하게 낭독
+      const rawSpeechText = (idx === 0)
+        ? `${book} ${chapter}${unit} 1절. ${cleanText}`
+        : `${vNum}절. ${cleanText}`;
+      const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
+
+      // 본문 뷰에서 현재 읽는 구절 하이라이트 및 부드러운 스크롤 이동
+      document.querySelectorAll('.bible-reader-verse.is-speaking-target').forEach(el => {
+        el.classList.remove('is-speaking-target');
+      });
+      const verseEl = document.getElementById(`bverse_${vNum}`);
+      if (verseEl) {
+        verseEl.classList.add('is-speaking-target');
+        verseEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      // 영어 성경 대조가 켜져 있는지 확인
+      const isNivShowing = this.isVerseNivOpen(book, chapter, vNum);
+      const nivText = isNivShowing ? this.getNivVerseText(book, chapter, vNum) : '';
+
+      // 오디오 1회 재생 Promise 헬퍼
+      const playAudioPromise = (url) => {
+        return new Promise((resolve) => {
+          if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
+            resolve(false);
+            return;
+          }
+          const audio = new Audio(url);
+          this.currentVerseAudio = audio;
+
+          audio.onended = () => {
+            this.currentVerseAudio = null;
+            resolve(true);
+          };
+          audio.onerror = () => {
+            this.currentVerseAudio = null;
+            resolve(false);
+          };
+          audio.play().catch(() => {
+            this.currentVerseAudio = null;
+            resolve(false);
+          });
+        });
+      };
+
+      // 1) 한국어 성경 낭독
+      const ttsUrl = `/api/tts?text=${encodeURIComponent(speechText)}&gender=${gender}&speed=${speed}`;
+      await playAudioPromise(ttsUrl);
+
+      if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
+
+      // 2) 영어 성경 대조가 켜져 있는 경우 NIV 연속 낭독
+      if (isNivShowing && nivText) {
+        await new Promise(r => setTimeout(r, 400));
+        if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
+
+        const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
+        const enTtsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
+        await playAudioPromise(enTtsUrl);
+      }
+
+      if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
+
+      // 구절 간 0.5초 호흡 휴지 후 다음 절로 이동
+      setTimeout(() => {
+        if (this.isSpeakingChapter && token === this._speechQueueToken) {
+          playVerseAt(idx + 1);
+        }
+      }, 500);
+    };
+
+    playVerseAt(0);
   }
 
   resetVerseSpeechUI() {
