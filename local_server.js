@@ -174,7 +174,7 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
   let pathname = parsedUrl.pathname;
 
-  // 🌟 /api/tts 엔드포인트: Microsoft Edge Neural TTS (중년 남성 목사님 / 여성 성우) 초고속 스트리밍
+  // 🌟 /api/tts 엔드포인트: Microsoft Edge Neural TTS (한글 및 영어 NIV 성경 원어민 음성) 초고속 스트리밍
   if (pathname === '/api/tts') {
     const rawText = (parsedUrl.searchParams.get('text') || '').trim();
     if (!rawText) {
@@ -183,11 +183,21 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 🌟 성경 특화 발음 정규화: 10장 -> 십 장, 21절 -> 이십일 절 (열장 오독 100% 방지)
-    const text = convertBibleNumbersToKorean(rawText);
-
+    const lang = (parsedUrl.searchParams.get('lang') || 'ko').toLowerCase();
     const gender = parsedUrl.searchParams.get('gender') || 'male';
-    const voice = gender === 'female' ? 'ko-KR-SunHiNeural' : 'ko-KR-InJoonNeural';
+
+    let text = rawText;
+    let voice = '';
+
+    if (lang === 'en') {
+      // 🌟 영어 성경 (NIV): 원어민 Edge Neural 음성 (여성: Jenny, 남성: Guy)
+      text = rawText.replace(/[\(\)\[\]"']/g, '').trim();
+      voice = gender === 'female' ? 'en-US-JennyNeural' : 'en-US-GuyNeural';
+    } else {
+      // 🌟 한국어 성경: 10장 -> 십 장, 21절 -> 이십일 절 한자어 발음 교정 (열장 오독 100% 방지)
+      text = convertBibleNumbersToKorean(rawText);
+      voice = gender === 'female' ? 'ko-KR-SunHiNeural' : 'ko-KR-InJoonNeural';
+    }
     
     // 속도 매핑: 0.8x -> -14%, 0.9x -> -8%, 1.0x -> +0%, 1.1x -> +8%
     const speedParam = parseFloat(parsedUrl.searchParams.get('speed') || '0.9');

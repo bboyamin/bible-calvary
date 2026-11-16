@@ -140,7 +140,7 @@ class ShalomBibleApp {
       }
     }
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js?v=426').then(reg => {
+      navigator.serviceWorker.register('sw.js?v=427').then(reg => {
         reg.update();
       }).catch(err => console.log('SW fail:', err));
     }
@@ -4410,6 +4410,24 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         audio: preAudio,
         speechText
       };
+      // 🌟 영어 대조 활성화 상태면 영어 오디오도 브라우저 백그라운드 사전 캐싱
+      const chKey = `${book}_${chapter}`;
+      const vKey = `${chKey}_${verse}`;
+      const nivContainer = document.getElementById(`bniv_${verse}`);
+      const isNivShowing = Boolean(
+        this.isNivGlobalMode ||
+        (this.activeNivChapter === chKey) ||
+        this.openedNivVerses.has(vKey) ||
+        (nivContainer && nivContainer.classList.contains('is-open'))
+      );
+      if (isNivShowing) {
+        const nivText = this.getNivVerseText(book, chapter, verse);
+        if (nivText) {
+          const enPreAudio = new Audio();
+          enPreAudio.preload = 'auto';
+          enPreAudio.src = `/api/tts?text=${encodeURIComponent(nivText)}&lang=en&gender=${gender}&speed=${speed}`;
+        }
+      }
     } catch (e) {
       // 사전 로드 실패 시 무시
     }
@@ -4425,6 +4443,42 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       return;
     }
     this.startVerseSpeech();
+  }
+
+  // 🌟 NIV 영어 성경 본문 텍스트 추출 헬퍼
+  getNivVerseText(book, chapter, verse) {
+    if (this.bibleNivDb && this.bibleNivDb[book] && this.bibleNivDb[book][chapter - 1]) {
+      return (this.bibleNivDb[book][chapter - 1][verse - 1] || '').trim();
+    }
+    const domEl = document.querySelector(`#bniv_${verse} .bible-verse-niv-text`);
+    return domEl ? domEl.textContent.trim() : '';
+  }
+
+  // 🌟 기기 내장 영어 보이스 탐색 (Web Speech Fallback용)
+  findBestEnglishVoice(isMale = true) {
+    if (!('speechSynthesis' in window)) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const englishVoices = voices.filter(v => v.lang === 'en-US' || v.lang.startsWith('en'));
+    if (!englishVoices.length) return null;
+
+    if (isMale) {
+      const maleVoice = englishVoices.find(v => 
+        /guy|david|george|male|man|alex|daniel/i.test(v.name)
+      );
+      if (maleVoice) return { voice: maleVoice, isRealMale: true };
+
+      const natural = englishVoices.find(v => /natural|siri|premium/i.test(v.name));
+      if (natural) return { voice: natural, isRealMale: false };
+
+      return { voice: englishVoices[0], isRealMale: false };
+    } else {
+      const femaleVoice = englishVoices.find(v => 
+        /jenny|aria|samantha|zira|female|woman|victoria|karen/i.test(v.name)
+      );
+      if (femaleVoice) return { voice: femaleVoice, isRealMale: false };
+
+      return { voice: englishVoices[0], isRealMale: false };
+    }
   }
 
   // 🌟 기기 내장 한국어 보이스 탐색 (성별 맞춤 탐색)
@@ -4499,6 +4553,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (!this.selectedVerseData) return;
     this.stopVerseSpeech();
 
+    const token = ++this._speechQueueToken;
     const { book, chapter, verse, text } = this.selectedVerseData;
     const unit = this.getBibleChapterUnit(book);
 
@@ -4506,6 +4561,18 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     // 🌟 10장 -> 십 장, 21절 -> 이십일 절 한자어 수사 발음 교정 (열장 오독 100% 방지)
     const rawSpeechText = `${book} ${chapter}${unit} ${verse}절. ${cleanText}`;
     const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
+
+    // 🌟 영어 성경 대조 활성화 여부 판별 (한글만 볼 때는 한글만 낭독, 영어 대조가 띄워져 있을 때는 한글 ➔ 영어 순차 연속 낭독)
+    const chKey = `${book}_${chapter}`;
+    const vKey = `${chKey}_${verse}`;
+    const nivContainer = document.getElementById(`bniv_${verse}`);
+    const isNivShowing = Boolean(
+      this.isNivGlobalMode ||
+      (this.activeNivChapter === chKey) ||
+      this.openedNivVerses.has(vKey) ||
+      (nivContainer && nivContainer.classList.contains('is-open'))
+    );
+    const nivText = isNivShowing ? this.getNivVerseText(book, chapter, verse) : '';
 
     const btn = document.getElementById('btnVerseActionSpeech');
     const txt = document.getElementById('btnVerseActionSpeechText');
@@ -4517,6 +4584,20 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const gender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
     const speed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
     const cacheKey = `${book}_${chapter}_${verse}_${gender}_${speed}`;
+
+    // 한글 낭독 완료 후 콜백 (영어 성경 대조가 켜져 있으면 0.45초 호흡 휴지 후 영어 연속 낭독)
+    const onKoreanFinished = () => {
+      if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
+      if (isNivShowing && nivText) {
+        setTimeout(() => {
+          if (this.isSpeakingVerse && token === this._speechQueueToken) {
+            this.playEnglishVerseSpeech(nivText, gender, speed, token);
+          }
+        }, 450);
+      } else {
+        this.resetVerseSpeechUI();
+      }
+    };
 
     // 🌟 1순위: 사전 로드(Pre-fetch)된 오디오가 있으면 0초 딜레이 즉각 재생!
     try {
@@ -4530,14 +4611,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       this.currentVerseAudio = audio;
 
       audio.onended = () => {
-        this.resetVerseSpeechUI();
+        onKoreanFinished();
       };
 
       audio.onerror = (e) => {
         console.warn('Server TTS stream error, fallback to local voice:', e);
         this.currentVerseAudio = null;
-        if (this.isSpeakingVerse) {
-          this.playLocalBreathSpeech(speechText, gender, speed);
+        if (this.isSpeakingVerse && token === this._speechQueueToken) {
+          this.playLocalBreathSpeech(speechText, gender, speed, token, onKoreanFinished);
         }
       };
 
@@ -4549,28 +4630,105 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     }
 
     // 🌟 2순위 Fallback: 브라우저 로컬 엔진 (오프라인 대응 호흡 쉼 큐)
-    this.playLocalBreathSpeech(speechText, gender, speed);
+    this.playLocalBreathSpeech(speechText, gender, speed, token, onKoreanFinished);
   }
 
-  playLocalBreathSpeech(speechText, gender, speed) {
+  // 🌟 NIV 영어 성경 원어민 음성 낭독 (Edge Neural en-US-Guy / Jenny & 로컬 Web Speech Fallback)
+  async playEnglishVerseSpeech(nivText, gender, speed, token) {
+    if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
+
+    const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
+    if (!cleanNivText) {
+      this.resetVerseSpeechUI();
+      return;
+    }
+
+    try {
+      const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
+      const audio = new Audio(ttsUrl);
+      this.currentVerseAudio = audio;
+
+      audio.onended = () => {
+        if (token === this._speechQueueToken) {
+          this.resetVerseSpeechUI();
+        }
+      };
+
+      audio.onerror = (e) => {
+        console.warn('English Server TTS stream error, fallback to local voice:', e);
+        this.currentVerseAudio = null;
+        if (this.isSpeakingVerse && token === this._speechQueueToken) {
+          this.playLocalEnglishSpeech(cleanNivText, gender, speed, token);
+        }
+      };
+
+      await audio.play();
+      return;
+    } catch (err) {
+      console.warn('English Audio play error, fallback to local voice:', err);
+      this.currentVerseAudio = null;
+    }
+
+    this.playLocalEnglishSpeech(cleanNivText, gender, speed, token);
+  }
+
+  // 🌟 오프라인 및 로컬 fallback 영어 낭독
+  playLocalEnglishSpeech(nivText, gender, speed, token) {
+    if (!('speechSynthesis' in window)) {
+      this.resetVerseSpeechUI();
+      return;
+    }
+
+    const isMale = gender === 'male';
+    const voiceInfo = this.findBestEnglishVoice(isMale);
+    const utterance = new SpeechSynthesisUtterance(nivText);
+    utterance.lang = 'en-US';
+
+    if (voiceInfo && voiceInfo.voice) {
+      utterance.voice = voiceInfo.voice;
+    }
+
+    utterance.pitch = (isMale && voiceInfo && !voiceInfo.isRealMale) ? 0.78 : 1.0;
+    utterance.rate = speed;
+
+    utterance.onend = () => {
+      if (token === this._speechQueueToken) {
+        this.resetVerseSpeechUI();
+      }
+    };
+
+    utterance.onerror = () => {
+      if (token === this._speechQueueToken) {
+        this.resetVerseSpeechUI();
+      }
+    };
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  playLocalBreathSpeech(speechText, gender, speed, token = null, onFinish = null) {
     if (!('speechSynthesis' in window)) {
       this.showToast('이 브라우저는 음성 낭독을 지원하지 않습니다.');
       this.resetVerseSpeechUI();
       return;
     }
 
+    const currentToken = token || (++this._speechQueueToken);
     const breathChunks = this.splitTextIntoBreaths('', speechText);
-    const token = ++this._speechQueueToken;
     const isMale = gender === 'male';
     const voiceInfo = this.findBestKoreanVoice(isMale);
 
     let currentIndex = 0;
 
     const playNextChunk = () => {
-      if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
+      if (!this.isSpeakingVerse || currentToken !== this._speechQueueToken) return;
 
       if (currentIndex >= breathChunks.length) {
-        this.resetVerseSpeechUI();
+        if (typeof onFinish === 'function') {
+          onFinish();
+        } else {
+          this.resetVerseSpeechUI();
+        }
         return;
       }
 
@@ -4591,18 +4749,18 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       utterance.rate = speed;
 
       utterance.onend = () => {
-        if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
+        if (!this.isSpeakingVerse || currentToken !== this._speechQueueToken) return;
         setTimeout(() => {
-          if (this.isSpeakingVerse && token === this._speechQueueToken) {
+          if (this.isSpeakingVerse && currentToken === this._speechQueueToken) {
             playNextChunk();
           }
         }, 380);
       };
 
       utterance.onerror = () => {
-        if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
+        if (!this.isSpeakingVerse || currentToken !== this._speechQueueToken) return;
         setTimeout(() => {
-          if (this.isSpeakingVerse && token === this._speechQueueToken) {
+          if (this.isSpeakingVerse && currentToken === this._speechQueueToken) {
             playNextChunk();
           }
         }, 150);
