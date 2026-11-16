@@ -108,6 +108,11 @@ class ShalomBibleApp {
     this.ttsSpeed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
     this._speechQueueToken = 0;
     this.isSpeakingVerse = false;
+
+    // 📖 NIV 영어 성경 대조 상태 (현재 열람 중인 권/장에만 한정 적용)
+    this.activeNivChapter = null;
+    this.bibleNivDb = null;
+    this.openedNivVerses = new Set();
   }
 
   // ----------------------------------------------------
@@ -116,6 +121,7 @@ class ShalomBibleApp {
   async init() {
     this.syncBibleReaderSettingsUI();
     this.initTabbarDragGestures();
+    this.initCommonBottomSheetGestures();
 
     // 창 크기 변경 시 하단 서리 알약 위치 자동 보정
     window.addEventListener('resize', () => {
@@ -133,7 +139,9 @@ class ShalomBibleApp {
       }
     }
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('sw.js').catch(err => console.log('SW fail:', err));
+      navigator.serviceWorker.register('sw.js?v=424').then(reg => {
+        reg.update();
+      }).catch(err => console.log('SW fail:', err));
     }
 
     // 병렬 데이터 로드 (오류 발생 시에도 안전하게 화면 렌더링 지속)
@@ -146,11 +154,16 @@ class ShalomBibleApp {
 
     // 초기 화면 렌더링
     this.renderHymnList();
+    this.initBibleReelsScrollListener();
+    this.filterBibleReels('ALL');
     this.updateBibleSavedBadge();
     this.updateBibleReaderSavedBadge();
 
     // 성경통독 뷰어 초기화 및 표시 (성가대앱 원본 100% 동일)
     await this.openBibleReader(this.bibleReaderCurrentBook || '시편', this.bibleReaderCurrentChapter || 23);
+
+    // 활성 탭 상태 명시 (상단 헤더 우측 액션 버튼 가시성 제어)
+    document.body.setAttribute('data-active-tab', 'bible');
 
     // 하단 알약 인디케이터 초기 배치
     requestAnimationFrame(() => {
@@ -184,6 +197,15 @@ class ShalomBibleApp {
       // 🌟 성경 말씀 스크롤 시 독서 설정 팝오버 스르륵 자동 닫기
       if (!this._suppressScrollClose) {
         this.closeBibleReaderSettingsPopover();
+      }
+
+      // 📜 구절 선택 팝업메뉴가 열려 있을 때 화면을 위/아래로 스크롤하면 부드럽게 스르륵 자동 닫기
+      if (this.selectedVerseData && !this._isProgrammaticScroll) {
+        const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+        const scrollDiff = Math.abs(currentY - (this._verseSelectScrollTop || 0));
+        if (scrollDiff > 8) {
+          this.clearVerseSelection();
+        }
       }
 
       // 🌊 성경 스크롤 시 우측 상단 플로팅 아일랜드 메뉴 표시 (어떤 요소에도 가려지지 않는 최상위 앵커링)
@@ -223,8 +245,23 @@ class ShalomBibleApp {
       }
     }, { passive: true });
 
-    // 성경 본문 모바일 터치 드래그 시 독서 설정 팝오버 스르륵 자동 닫기
+    // 성경 본문 마우스 휠 및 모바일 터치 드래그 스크롤 시 독서 설정 및 구절 팝업메뉴 스르륵 자동 닫기
+    window.addEventListener('wheel', (e) => {
+      if (this.selectedVerseData && !this._isProgrammaticScroll) {
+        if (Math.abs(e.deltaY) > 5) {
+          this.clearVerseSelection();
+        }
+      }
+    }, { passive: true });
+
     document.addEventListener('touchmove', (e) => {
+      if (this.selectedVerseData && !this._isProgrammaticScroll) {
+        const currentY = window.scrollY || document.documentElement.scrollTop || 0;
+        const scrollDiff = Math.abs(currentY - (this._verseSelectScrollTop || 0));
+        if (scrollDiff > 8) {
+          this.clearVerseSelection();
+        }
+      }
       if (this._suppressScrollClose) return;
       const popover = document.getElementById('bibleReaderSettingsPopover');
       if (popover && !popover.classList.contains('hidden') && !popover.classList.contains('closing')) {
@@ -422,9 +459,185 @@ class ShalomBibleApp {
   }
 
   // ----------------------------------------------------
+  // 📱 [공통 UI/UX] 바텀시트 제스처 스와이프다운 닫기 엔진
+  // - 바 주변(핸들 및 상단 헤더 영역)을 아래로 쓸어내리거나 탭하면 스르륵 닫힙니다.
+  // 성가대앱 성경책 기능 호환 및 앞으로 추가될 모든 바텀시트에 공통 적용
+  // ----------------------------------------------------
+  initCommonBottomSheetGestures() {
+    const bottomSheets = [
+      {
+        id: 'bibleBookPickerSheet',
+        card: '.bible-picker-sheet-modal',
+        handles: ['.bible-picker-drag-handle', '.bible-picker-sheet-header'],
+        close: (withAnim) => this.closeBibleBookPicker(withAnim)
+      },
+      {
+        id: 'bibleDeepSheet',
+        card: '.bible-sheet-card',
+        handles: ['.bible-sheet-handle', '.bible-sheet-header'],
+        close: (withAnim) => this.closeBibleDeepSheet(withAnim)
+      },
+      {
+        id: 'bibleCustomSheet',
+        card: '.bible-sheet-card.bible-sheet-custom',
+        handles: ['.bible-sheet-handle', '.bible-sheet-header'],
+        close: (withAnim) => this.closeBibleCustomSheet(withAnim)
+      },
+      {
+        id: 'bibleReaderSavedSheet',
+        card: '.bible-sheet-saved-card',
+        handles: ['.bible-sheet-handle', '.bible-sheet-header'],
+        close: (withAnim) => this.closeBibleReaderSavedSheet(withAnim)
+      },
+      {
+        id: 'bibleSearchSheet',
+        card: '.bible-sheet-search-card',
+        handles: ['.bible-sheet-handle', '.bible-search-header'],
+        close: (withAnim) => this.closeBibleSearchSheet(withAnim)
+      }
+    ];
+
+    bottomSheets.forEach(cfg => this.registerBottomSheetSwipeDown(cfg));
+  }
+
+  // 📱 재사용 가능한 공통 바텀시트 제스처 등록 메서드 (향후 추가될 모든 바텀시트 호환)
+  registerBottomSheetSwipeDown(config) {
+    const { id, card, handles, close } = config;
+    const overlayEl = document.getElementById(id);
+    if (!overlayEl) return;
+    const cardEl = overlayEl.querySelector(card);
+    if (!cardEl) return;
+
+    let startY = 0;
+    let currentY = 0;
+    let deltaY = 0;
+    let isDragging = false;
+    let startTime = 0;
+
+    const onPointerDown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest('button, input, select, textarea, a, .bible-picker-tab')) return;
+
+      isDragging = true;
+      startY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+      currentY = startY;
+      deltaY = 0;
+      startTime = Date.now();
+
+      cardEl.style.transition = 'none';
+      overlayEl.style.transition = 'none';
+      cardEl.classList.add('is-sheet-dragging');
+
+      try {
+        if (e.target.setPointerCapture && e.pointerId !== undefined) {
+          e.target.setPointerCapture(e.pointerId);
+        }
+      } catch (err) {}
+
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+    };
+
+    const onPointerMove = (e) => {
+      if (!isDragging) return;
+      currentY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : currentY);
+      deltaY = currentY - startY;
+
+      if (deltaY > 0) {
+        cardEl.style.transform = `translateY(${deltaY}px)`;
+        const opacityRatio = Math.max(0.12, 1 - (deltaY / 380));
+        overlayEl.style.opacity = `${opacityRatio}`;
+      } else {
+        cardEl.style.transform = `translateY(${deltaY * 0.16}px)`;
+      }
+    };
+
+    const onPointerUp = (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      cardEl.classList.remove('is-sheet-dragging');
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+
+      const elapsed = Date.now() - startTime;
+      const velocity = deltaY / Math.max(elapsed, 1);
+
+      // 아래로 60px 이상 내렸거나, 20px 이상 빠른 속도(flick)로 내렸을 때 스르륵 닫기
+      if (deltaY > 60 || (deltaY > 20 && velocity > 0.35)) {
+        this.triggerHapticFeedback('light');
+        this.dismissBottomSheetWithAnimation(overlayEl, cardEl, () => close(false));
+      } else {
+        cardEl.style.transition = 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)';
+        cardEl.style.transform = 'translateY(0)';
+        overlayEl.style.transition = 'opacity 0.2s ease';
+        overlayEl.style.opacity = '1';
+        setTimeout(() => {
+          if (!isDragging) {
+            cardEl.style.transition = '';
+            cardEl.style.transform = '';
+            overlayEl.style.transition = '';
+            overlayEl.style.opacity = '';
+          }
+        }, 230);
+      }
+    };
+
+    handles.forEach(sel => {
+      overlayEl.querySelectorAll(sel).forEach(el => {
+        el.addEventListener('pointerdown', onPointerDown);
+        // 핸들 바 자체를 살짝 탭(클릭)했을 때도 아래로 스르륵 닫히도록 지원
+        if (el.classList.contains('bible-picker-drag-handle') || el.classList.contains('bible-sheet-handle')) {
+          el.addEventListener('click', (e) => {
+            if (deltaY === 0) {
+              this.triggerHapticFeedback('light');
+              this.dismissBottomSheetWithAnimation(overlayEl, cardEl, () => close(false));
+            }
+          });
+        }
+      });
+    });
+  }
+
+  // 📱 바텀시트 스르륵 슬라이드다운 퇴장 애니메이션 공통 실행 헬퍼
+  dismissBottomSheetWithAnimation(overlayEl, cardEl, doneCallback) {
+    if (!overlayEl || overlayEl.classList.contains('hidden')) return;
+    if (overlayEl._isDismissing) return;
+    overlayEl._isDismissing = true;
+
+    if (cardEl) {
+      cardEl.style.transition = 'transform 0.22s cubic-bezier(0.32, 0, 0.67, 0)';
+      cardEl.style.transform = 'translateY(100%)';
+    }
+    overlayEl.style.transition = 'opacity 0.22s ease-out';
+    overlayEl.style.opacity = '0';
+
+    setTimeout(() => {
+      overlayEl._isDismissing = false;
+      if (cardEl) {
+        cardEl.style.transition = '';
+        cardEl.style.transform = '';
+      }
+      overlayEl.style.transition = '';
+      overlayEl.style.opacity = '';
+      if (typeof doneCallback === 'function') {
+        doneCallback();
+      } else {
+        overlayEl.classList.add('hidden');
+      }
+    }, 220);
+  }
+
+  // ----------------------------------------------------
   // 5대 메인 탭 전환
   // ----------------------------------------------------
   switchTab(tabId) {
+    if (tabId === 'reels') {
+      this.openBibleReelsModal();
+      return;
+    }
+
     this.stopVerseSpeech();
     this.triggerHapticFeedback('light');
     this.pulseBottomNavDock();
@@ -434,6 +647,14 @@ class ShalomBibleApp {
     }
 
     this.currentTab = tabId;
+    document.body.setAttribute('data-active-tab', tabId);
+
+    // 📌 상단 우측 버튼(검색, Aa, 보관함)은 성경 본문 탭(bible)에서만 표시
+    const headerActions = document.querySelector('.header-actions');
+    if (headerActions) {
+      headerActions.style.display = (tabId === 'bible') ? 'flex' : 'none';
+    }
+
     let targetTabBtn = null;
     document.querySelectorAll('.app-tabbar .tab-item').forEach(btn => {
       const isActive = btn.dataset.tab === tabId;
@@ -447,30 +668,12 @@ class ShalomBibleApp {
       pane.classList.toggle('active', pane.id === `tab-${tabId}`);
     });
 
-    const modalReader = document.getElementById('modalBibleReader');
-    const modalReels = document.getElementById('modalBibleReels');
-
-    if (tabId === 'bible') {
-      if (modalReader) modalReader.classList.remove('hidden');
-      if (modalReels) modalReels.classList.add('hidden');
-    } else if (tabId === 'reels') {
-      if (modalReels) {
-        modalReels.classList.remove('hidden');
-        if (this.filteredBibleVerses.length === 0) {
-          this.filterBibleReels('ALL');
-        }
-      }
-      if (modalReader) modalReader.classList.add('hidden');
-    } else {
-      if (modalReader) modalReader.classList.add('hidden');
-      if (modalReels) modalReels.classList.add('hidden');
-      if (tabId === 'saved') {
-        this.renderSavedTabList();
-      }
+    if (tabId === 'saved') {
+      this.renderSavedTabList();
     }
 
     document.body.style.overflow = '';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   // ----------------------------------------------------
@@ -580,10 +783,25 @@ class ShalomBibleApp {
   }
 
   // ----------------------------------------------------
-  // AI 묵상 탭 핸들러 (K-EXAONE & Solar AI)
+  // 🌿 말씀묵상 탭 핸들러 (성가대앱 100% 동일 엔진 & Solar/EXAONE 모델 연동)
   // ----------------------------------------------------
+  selectTabMedPreset(btnEl) {
+    this.triggerHapticFeedback('light');
+    const wrap = document.getElementById('tabMedPresetsWrap');
+    if (wrap) {
+      wrap.querySelectorAll('.bible-preset-btn').forEach(b => b.classList.remove('active'));
+    }
+    btnEl.classList.add('active');
+    const input = document.getElementById('tabMeditationInput');
+    const query = btnEl.getAttribute('data-query') || btnEl.textContent.trim();
+    if (input) {
+      input.value = query;
+    }
+    this.submitTabMeditation();
+  }
+
   fillMeditationPrompt(prompt) {
-    const ta = document.getElementById('bibleCustomInputTab');
+    const ta = document.getElementById('tabMeditationInput');
     if (ta) {
       ta.value = prompt;
       ta.focus();
@@ -591,96 +809,163 @@ class ShalomBibleApp {
   }
 
   async submitTabMeditation() {
-    const ta = document.getElementById('bibleCustomInputTab');
-    const query = ta ? ta.value.trim() : '';
-    if (!query) {
-      this.showToast('고민이나 기도제목을 입력해 주세요.');
-      return;
+    this.triggerHapticFeedback('light');
+    const input = document.getElementById('tabMeditationInput');
+    const btn = document.getElementById('btnTabMedSubmit');
+    const resultCard = document.getElementById('tabMedResultCard');
+    const verifiedBox = document.getElementById('tabMedVerifiedBox');
+    const resultContent = document.getElementById('tabMedResultContent');
+    if (!input || !resultCard || !resultContent) return;
+
+    let userSituation = input.value.trim();
+    if (!userSituation) {
+      // 아무것도 입력하지 않고 '시작하기'를 누른 경우 에러로 막지 않고 기본 은혜로운 묵상 주제로 자동 선택
+      userSituation = '마음이 지치고 평안과 쉼이 필요합니다.';
+      input.value = userSituation;
+      const firstPreset = document.querySelector('#tabMedPresetsWrap .bible-preset-btn');
+      if (firstPreset) firstPreset.classList.add('active');
     }
 
-    const resCard = document.getElementById('meditationResultTabCard');
-    const resContent = document.getElementById('medResultContent');
-    const submitBtn = document.getElementById('btnMedSubmit');
-    if (!resCard || !resContent) return;
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      btn.innerHTML = `<span>✨ 말씀 묵상 작성 중<span class="btn-dots-wave"><span>.</span><span>.</span><span>.</span></span></span>`;
+    }
+    resultCard.classList.remove('hidden');
 
-    resCard.classList.remove('hidden');
-    resContent.innerHTML = '<div style="color: #F59E0B; padding: 20px 0;">🕊️ 성경 말씀에 기초하여 은혜의 묵상과 기도를 짓고 있습니다...</div>';
-    if (submitBtn) submitBtn.disabled = true;
+    const fallbackVerse = this.findVerifiedVerseForSituation(userSituation);
+    this.activeTabMedVerse = fallbackVerse;
+
+    // AI가 실제 [추천성구]를 제시하기 전까지는 이전 성구나 임시 성구를 노출하지 않고 숨김
+    if (verifiedBox) {
+      verifiedBox.classList.add('hidden');
+      verifiedBox.innerHTML = '';
+    }
+
+    const prompt = `성도의 기도제목 및 마음 상태: ${userSituation}
+
+위 기도제목으로 아파하고 고민하는 성도에게 가장 깊은 위로와 소망, 회복을 주는 개신교 성경(66권 중) 핵심 구절 하나를 성령의 감동으로 선정하여 첫째 줄에 반드시 [추천성구] 책이름 장:절 형식으로 적고 작성하세요. (예: [추천성구] 시편 34:18 또는 [추천성구] 이사야 41:10)
+상투적인 도덕적 교훈 대신, 하나님의 따뜻한 품과 변함없는 사랑을 전하는 깊이 있는 묵상과 간절한 중보 기도를 작성해 주세요.
+
+[추천성구] 성경책이름 장:절
+[말씀 묵상]
+(성도의 무거운 마음을 위로하고 회복시키는 깊고 은혜로운 묵상 3~4문장)
+
+[함께 드리는 기도]
+(성도의 상황을 감싸안으며 하늘의 평강과 승리를 간구하는 기도 3~4문장, "예수님의 이름으로 기도드립니다. 아멘."으로 마침)`;
+
+    const fallbackText = `[말씀 묵상]
+${fallbackVerse.deepMeditation || fallbackVerse.meditation}
+
+[함께 드리는 기도]
+${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVerse.ref} 말씀의 약속을 의지하여 기도하오니 제 마음에 하늘의 평안과 선한 응답을 허락하여 주옵소서. 예수님의 이름으로 기도드립니다. 아멘.`}`;
+
+    const onRefDetected = async (aiRefStr) => {
+      if (verifiedBox) verifiedBox.classList.remove('hidden');
+      if (!aiRefStr) return;
+      try {
+        const res = await fetch(`/api/exaone?ref=${encodeURIComponent(aiRefStr)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.found && data.text) {
+            this.activeTabMedVerse = { ref: data.ref, text: data.text };
+            if (verifiedBox) {
+              verifiedBox.classList.remove('hidden');
+              verifiedBox.innerHTML = `
+                <div class="bible-verified-header">
+                  <span class="bible-verified-ref">${data.ref}</span>
+                  <span class="bible-verified-tag">개역개정</span>
+                </div>
+                <div class="bible-verified-quote">“${data.text}”</div>
+              `;
+            }
+            return;
+          }
+        }
+      } catch (e) {}
+    };
+
+    setTimeout(() => {
+      try {
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (e) {}
+    }, 80);
 
     try {
-      const response = await fetch('/api/exaone', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: query,
-          systemPrompt: `당신은 예수 그리스도의 사랑과 하나님의 말씀에 기초하여 성도들을 따뜻하게 위로하고 인도하는 은혜로운 성경 묵상 도우미 '샬롬 목자'입니다.
-한국어 개역개정 성경 구절을 바탕으로 깊은 은혜와 평안을 전해주세요.
-답변 형식:
-1. 🕊️ 마음에 품을 말씀 (성구 인용 및 해설)
-2. 🌿 오늘의 깊은 묵상 (따뜻한 위로와 신앙적 권면)
-3. 🙏 하나님께 드리는 기도 (진실한 기도문)
-친절하고 은혜로운 경어체를 사용하세요.`
-        })
-      });
-
-      if (!response.ok) throw new Error('API 응답 실패');
-
-      const reader = response.body ? response.body.getReader() : null;
-      const decoder = new TextDecoder('utf-8');
-      let fullText = '';
-      resContent.innerHTML = '';
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split('\\n');
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const dataStr = line.slice(6).trim();
-              if (dataStr === '[DONE]') continue;
-              try {
-                const parsed = JSON.parse(dataStr);
-                const delta = parsed.choices?.[0]?.delta?.content || parsed.text || '';
-                fullText += delta;
-              } catch {
-                fullText += dataStr;
-              }
-            } else if (line.trim().length > 0 && !line.startsWith(':')) {
-              fullText += line;
-            }
-          }
-          resContent.innerHTML = fullText.replace(/\\n\\n/g, '<p style="margin-bottom:12px;"></p>').replace(/\\n/g, '<br>');
-        }
-      } else {
-        const json = await response.json();
-        fullText = json.result || json.text || '응답을 받지 못했습니다.';
-        resContent.innerHTML = fullText.replace(/\\n\\n/g, '<p style="margin-bottom:12px;"></p>').replace(/\\n/g, '<br>');
+      await this.streamExaoneToElement(prompt, resultContent, fallbackText, onRefDetected);
+    } catch (err) {
+      if (verifiedBox && verifiedBox.classList.contains('hidden')) {
+        verifiedBox.classList.remove('hidden');
+        verifiedBox.innerHTML = `
+          <div class="bible-verified-header">
+            <span class="bible-verified-ref">${fallbackVerse.ref}</span>
+            <span class="bible-verified-tag">기도 맞춤 성구</span>
+          </div>
+          <div class="bible-verified-quote">“${fallbackVerse.text}”</div>
+        `;
       }
-    } catch (e) {
-      console.error(e);
-      resContent.innerHTML = `
-        <h4 style="color:#F59E0B; margin-bottom:8px;">🕊️ 마음에 품을 말씀</h4>
-        <p>"아무 것도 염려하지 말고 다만 모든 일에 기도와 간구로, 너희 구할 것을 감사함으로 하나님께 아뢰라 그리하면 모든 지각에 뛰어난 하나님의 평강이 그리스도 예수 안에서 너희 마음과 생각을 지키시리라" (빌립보서 4:6-7)</p>
-        <h4 style="color:#F59E0B; margin-top:16px; margin-bottom:8px;">🌿 오늘의 묵상</h4>
-        <p>지금 겪고 계신 불안과 무거운 짐을 하나님께서는 이미 다 알고 계십니다. 홀로 감당하려 하지 마시고 모든 염려를 기도로 바꾸어 주님께 온전히 맡겨 드리세요.</p>
-        <h4 style="color:#F59E0B; margin-top:16px; margin-bottom:8px;">🙏 하나님께 드리는 기도</h4>
-        <p>사랑의 주님, 제 마음의 불안을 내려놓고 주님을 온전히 신뢰하게 하옵소서. 예수님의 이름으로 기도드립니다. 아멘.</p>
-      `;
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
-      const timeEl = document.getElementById('medResultTime');
-      if (timeEl) timeEl.textContent = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      if (btn) {
+        btn.disabled = false;
+        btn.classList.remove('is-loading');
+        btn.innerHTML = `<span id="btnTabMedSubmitLabel">✨ 말씀 묵상 시작하기</span>`;
+      }
+      setTimeout(() => {
+        try {
+          resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (e) {}
+      }, 120);
     }
   }
 
-  copyTabMeditationResult() {
-    const el = document.getElementById('medResultContent');
-    if (!el) return;
-    navigator.clipboard.writeText(el.innerText).then(() => {
-      this.showToast('묵상 내용이 복사되었습니다.');
-    });
+  generateCardFromTabMed() {
+    if (!this.activeTabMedVerse) return;
+    const resultContent = document.getElementById('tabMedResultContent');
+    let rawMeditation = '';
+    if (resultContent) {
+      const text = resultContent.innerText || '';
+      const match = text.match(/\[말씀 묵상\]([\s\S]*?)(?:\[함께 드리는 기도\]|$)/);
+      rawMeditation = (match ? match[1] : text).trim();
+    }
+
+    const { ref, text } = this.activeTabMedVerse;
+    const m = ref.match(/^(.+?)\s*(\d+):(\d+)/);
+    const book = m ? m[1].trim() : '시편';
+    const chapter = m ? parseInt(m[2], 10) : 1;
+    const verse = m ? parseInt(m[3], 10) : 1;
+
+    this.selectedVerseData = { book, chapter, verse, text, contextMeditation: rawMeditation };
+    this.generateSelectedVerseImage();
+  }
+
+  async copyTabMeditationResult(btnEl) {
+    this.triggerHapticFeedback('light');
+    const resultContent = document.getElementById('tabMedResultContent');
+    if (!resultContent) return;
+    const v = this.activeTabMedVerse;
+    const verseHeader = v ? `"${v.text}"\n— ${v.ref} (개역개정) —\n\n` : '';
+    const text = `[말씀 묵상과 기도]\n\n${verseHeader}${resultContent.innerText.trim()}`;
+    
+    // 클립보드 실제 복사 실행
+    await this.copyToClipboard(text);
+
+    // 복사 완료 즉각 시각적 피드백 제공
+    const btn = (btnEl instanceof HTMLElement) ? btnEl : (document.querySelector('#tabMedResultCard .btn-tab-med-copy') || document.querySelector('#tabMedResultCard .btn-bible-sheet-copy'));
+    if (btn) {
+      const origHtml = btn.innerHTML;
+      btn.classList.add('is-copied');
+      btn.innerHTML = `
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <span>복사 완료!</span>
+      `;
+      setTimeout(() => {
+        btn.classList.remove('is-copied');
+        btn.innerHTML = origHtml;
+      }, 2200);
+    }
+    this.showToast('말씀과 기도문이 복사되었습니다.');
   }
 
   // ----------------------------------------------------
@@ -753,6 +1038,50 @@ class ShalomBibleApp {
   closeModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
+  }
+
+  async copyToClipboard(text, customToastMsg) {
+    if (!text) return false;
+    let success = false;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        success = true;
+      }
+    } catch (err) {
+      console.warn('navigator.clipboard failed, trying fallback execCommand', err);
+    }
+
+    if (!success) {
+      try {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.top = '0';
+        textArea.style.left = '0';
+        textArea.style.width = '2em';
+        textArea.style.height = '2em';
+        textArea.style.padding = '0';
+        textArea.style.border = 'none';
+        textArea.style.outline = 'none';
+        textArea.style.boxShadow = 'none';
+        textArea.style.background = 'transparent';
+        textArea.setAttribute('readonly', '');
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        textArea.setSelectionRange(0, 99999);
+        success = document.execCommand('copy');
+        document.body.removeChild(textArea);
+      } catch (e) {
+        console.error('execCommand copy fallback failed:', e);
+      }
+    }
+
+    if (customToastMsg) {
+      this.showToast(customToastMsg);
+    }
+    return success;
   }
 
   showToast(msg, duration = 2500) {
@@ -1327,6 +1656,7 @@ class ShalomBibleApp {
   }
 
   openBibleReelsModal(initialTheme = 'ALL') {
+    this.triggerHapticFeedback('light');
     const modal = document.getElementById('modalBibleReels');
     if (!modal) return;
 
@@ -1335,82 +1665,84 @@ class ShalomBibleApp {
     this.filterBibleReels(initialTheme);
     modal.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
+    document.body.classList.add('bible-reels-open');
+    document.getElementById('floatingBibleActions')?.classList.add('hidden');
 
-    if (!this._bibleScrollBound) {
-      this._bibleScrollBound = true;
-      const track = document.getElementById('bibleReelsTrack');
-      if (track) {
-        track.addEventListener('scroll', () => {
-          const h = track.clientHeight || 1;
-          const idx = Math.round(track.scrollTop / h);
-          const total = (this.filteredBibleVerses || []).length;
-          if (total > 0) {
-            const cur = Math.min(Math.max(idx + 1, 1), total);
-            const counterEl = document.getElementById('bibleReelHeaderCount');
-            if (counterEl) {
-              counterEl.textContent = `${String(cur).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
-            }
-            this.updateBibleStoryProgress(cur - 1, total);
+    this.initBibleReelsScrollListener();
+  }
+
+  initBibleReelsScrollListener() {
+    if (this._bibleScrollBound) return;
+    this._bibleScrollBound = true;
+    const track = document.getElementById('bibleReelsTrack');
+    if (track) {
+      track.addEventListener('scroll', () => {
+        const h = track.clientHeight || 1;
+        const idx = Math.round(track.scrollTop / h);
+        const total = (this.filteredBibleVerses || []).length;
+        if (total > 0) {
+          const cur = Math.min(Math.max(idx + 1, 1), total);
+          const counterEl = document.getElementById('bibleReelHeaderCount');
+          if (counterEl) {
+            counterEl.textContent = `${String(cur).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
           }
-        }, { passive: true });
-
-        // 🌟 좌우 스와이프 제스처 (상단 주제 넘김 & 전환 효과)
-        let touchStartX = 0;
-        let touchStartY = 0;
-        let touchStartTime = 0;
-        let isHorizontalSwipe = false;
-
-        track.addEventListener('touchstart', (e) => {
-          if (e.touches.length !== 1) return;
-          touchStartX = e.touches[0].clientX;
-          touchStartY = e.touches[0].clientY;
-          touchStartTime = Date.now();
-          isHorizontalSwipe = false;
-        }, { passive: true });
-
-        track.addEventListener('touchmove', (e) => {
-          if (e.touches.length !== 1) return;
-          const dx = e.touches[0].clientX - touchStartX;
-          const dy = e.touches[0].clientY - touchStartY;
-          if (!isHorizontalSwipe && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-            isHorizontalSwipe = true;
-          }
-        }, { passive: true });
-
-        track.addEventListener('touchend', (e) => {
-          if (!isHorizontalSwipe) return;
-          const touch = e.changedTouches[0];
-          const dx = touch.clientX - touchStartX;
-          const dy = touch.clientY - touchStartY;
-          const dt = Date.now() - touchStartTime;
-
-          if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2 && dt < 600) {
-            if (dx < -42) {
-              // 좌로 넘김 ➔ 다음 주제로 전환
-              this.stepBibleTheme(1);
-            } else if (dx > 42) {
-              // 우로 넘김 ➔ 이전 주제로 전환
-              this.stepBibleTheme(-1);
-            }
-          }
-          isHorizontalSwipe = false;
-        }, { passive: true });
-      }
-
-      // 키보드 좌우 방향키로도 주제 전환 지원
-      window.addEventListener('keydown', (e) => {
-        const modal = document.getElementById('modalBibleReels');
-        if (!modal || modal.classList.contains('hidden')) return;
-        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-        if (e.key === 'ArrowRight') {
-          e.preventDefault();
-          this.stepBibleTheme(1);
-        } else if (e.key === 'ArrowLeft') {
-          e.preventDefault();
-          this.stepBibleTheme(-1);
+          this.updateBibleStoryProgress(cur - 1, total);
         }
-      });
+      }, { passive: true });
+
+      // 🌟 좌우 스와이프 제스처 (상단 주제 넘김 & 전환 효과)
+      let touchStartX = 0;
+      let touchStartY = 0;
+      let touchStartTime = 0;
+      let isHorizontalSwipe = false;
+
+      track.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        touchStartTime = Date.now();
+        isHorizontalSwipe = false;
+      }, { passive: true });
+
+      track.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - touchStartX;
+        const dy = e.touches[0].clientY - touchStartY;
+        if (!isHorizontalSwipe && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          isHorizontalSwipe = true;
+        }
+      }, { passive: true });
+
+      track.addEventListener('touchend', (e) => {
+        if (!isHorizontalSwipe) return;
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+        const dt = Date.now() - touchStartTime;
+
+        if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2 && dt < 600) {
+          if (dx < -42) {
+            this.stepBibleTheme(1);
+          } else if (dx > 42) {
+            this.stepBibleTheme(-1);
+          }
+        }
+        isHorizontalSwipe = false;
+      }, { passive: true });
     }
+
+    // 키보드 좌우 방향키로도 주제 전환 지원 (말씀카드 탭 활성 시)
+    window.addEventListener('keydown', (e) => {
+      if (this.currentTab !== 'reels') return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.stepBibleTheme(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        this.stepBibleTheme(-1);
+      }
+    });
   }
 
   updateBibleStoryProgress(activeIndex, total) {
@@ -1462,9 +1794,15 @@ class ShalomBibleApp {
   }
 
   closeBibleReelsModal() {
+    this.triggerHapticFeedback('light');
+    const modal = document.getElementById('modalBibleReels');
+    if (modal) modal.classList.add('hidden');
+    document.body.style.overflow = '';
+    document.body.classList.remove('bible-reels-open');
     this.closeBibleDeepSheet();
     this.closeBibleCustomSheet();
-    this.switchTab('bible');
+    const activeTab = (this.currentTab === 'reels') ? 'bible' : (this.currentTab || 'bible');
+    this.switchTab(activeTab);
   }
 
   toggleBibleSavedView() {
@@ -2168,7 +2506,7 @@ class ShalomBibleApp {
   async loadBibleFullDb() {
     if (this.bibleFullDb) return this.bibleFullDb;
 
-    // 1. 브라우저 캐시 확인 (오프라인 지원 - 개역개정 정품 검증)
+    // 1. 브라우저 캐시 확인 (오프라인 지원 - 개역개정 검증)
     const CACHE_KEY = 'calvary-bible-cache-v2';
     try {
       if (window.caches) {
@@ -2184,7 +2522,7 @@ class ShalomBibleApp {
       }
     } catch (e) {}
 
-    // 2. 네트워크 Fetch (최초 1회 CDN 압축 전송, 개역개정 4판 정품)
+    // 2. 네트워크 Fetch (최초 1회 CDN 압축 전송, 개역개정 4판)
     const paths = ['data/bible-full.json?v=1164', '/data/bible-full.json?v=1164', 'api/bible-full.json?v=1164', '/api/bible-full.json?v=1164'];
     let res = null;
     for (const p of paths) {
@@ -2210,6 +2548,74 @@ class ShalomBibleApp {
     } catch (e) {}
 
     return this.bibleFullDb;
+  }
+
+  // 📖 NIV 영어 성경 전권 원문 DB 로딩 (캐시 우선 0.001초 로딩)
+  async loadBibleNivDb() {
+    if (this.bibleNivDb) return this.bibleNivDb;
+    const CACHE_KEY = 'calvary-bible-cache-v2';
+    try {
+      if (window.caches) {
+        const cache = await caches.open(CACHE_KEY);
+        const match = (await cache.match('/data/bible-niv.json')) || (await cache.match('data/bible-niv.json'));
+        if (match) {
+          const json = await match.json();
+          if (json && (json.books || json['창세기'])) {
+            this.bibleNivDb = json.books || json;
+            return this.bibleNivDb;
+          }
+        }
+      }
+    } catch (e) {}
+
+    const paths = ['data/bible-niv.json?v=1', '/data/bible-niv.json?v=1'];
+    let res = null;
+    for (const p of paths) {
+      try {
+        const r = await fetch(p);
+        if (r && r.ok) { res = r; break; }
+      } catch (err) {}
+    }
+    if (!res) return null;
+    const json = await res.json();
+    this.bibleNivDb = json.books || json;
+
+    try {
+      if (window.caches) {
+        const cache = await caches.open(CACHE_KEY);
+        const copy = new Response(JSON.stringify(json), {
+          headers: { 'Content-Type': 'application/json' }
+        });
+        await cache.put('/data/bible-niv.json', copy);
+      }
+    } catch (e) {}
+
+    return this.bibleNivDb;
+  }
+
+  // 뷰포트에 표시된 구절들의 NIV 텍스트 동기화 및 슬라이드다운 상태 갱신 (현재 권/장에 한정)
+  updateNivVersesInView() {
+    if (!this.bibleNivDb || !this.currentReaderBook || !this.currentReaderChapter) return;
+    const nivBookData = this.bibleNivDb[this.currentReaderBook];
+    if (!nivBookData || !nivBookData[this.currentReaderChapter - 1]) return;
+    const nivVerses = nivBookData[this.currentReaderChapter - 1];
+    const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
+    const isChNivActive = (this.activeNivChapter === chKey);
+
+    nivVerses.forEach((nivText, idx) => {
+      const vNum = idx + 1;
+      const nivTextEl = document.querySelector(`#bniv_${vNum} .bible-verse-niv-text`);
+      if (nivTextEl && (!nivTextEl.textContent.trim() || nivTextEl.textContent !== nivText)) {
+        nivTextEl.textContent = nivText;
+      }
+      const container = document.getElementById(`bniv_${vNum}`);
+      if (container) {
+        const vKey = `${chKey}_${vNum}`;
+        const shouldBeOpen = isChNivActive || this.openedNivVerses.has(vKey);
+        container.classList.toggle('is-open', shouldBeOpen);
+      }
+    });
+    this.syncNivSubToolbarButton();
   }
 
   async openBibleReaderWithDailyVerse() {
@@ -2247,10 +2653,20 @@ class ShalomBibleApp {
       return;
     }
 
-    await this.openBibleReader(parsed.book, parsed.chapter, parsed.start, item);
+    // 1. 말씀카드 전체화면 뷰 닫기
+    this.closeBibleReelsModal();
+
+    // 2. 성경 탭으로 확실히 전환
+    this.switchTab('bible');
+
+    // 3. 성경 본문 뷰어 열기 (해당 권/장으로 이동하고 해당 구절을 자동 선택)
+    await this.openBibleReader(parsed.book, parsed.chapter, parsed.start, item, true);
+
+    const unit = this.getBibleChapterUnit(parsed.book);
+    this.showToast(`${parsed.book} ${parsed.chapter}${unit} ${parsed.start}절 말씀으로 이동했습니다.`);
   }
 
-  async openBibleReader(book, chapter, targetVerse = null, sourceItem = null) {
+  async openBibleReader(book, chapter, targetVerse = null, sourceItem = null, autoSelect = false) {
     const modal = document.getElementById('modalBibleReader');
     const loadingEl = document.getElementById('bibleReaderLoading');
     const verseListEl = document.getElementById('bibleReaderVerseList');
@@ -2304,7 +2720,7 @@ class ShalomBibleApp {
     }
 
     if (loadingEl) loadingEl.classList.add('hidden');
-    this.renderBibleReaderChapter(book, chapter, targetVerse, sourceItem);
+    this.renderBibleReaderChapter(book, chapter, targetVerse, sourceItem, 0, autoSelect);
 
     if (!this._bibleReaderGesturesBound) {
       this._bibleReaderGesturesBound = true;
@@ -2312,7 +2728,7 @@ class ShalomBibleApp {
     }
   }
 
-  renderBibleReaderChapter(book, chapter, targetVerse = null, sourceItem = null, animDir = 0) {
+  renderBibleReaderChapter(book, chapter, targetVerse = null, sourceItem = null, animDir = 0, autoSelect = false) {
     if (!this.bibleFullDb) return;
     const bookData = this.bibleFullDb[book];
     const unit = this.getBibleChapterUnit(book);
@@ -2356,18 +2772,43 @@ class ShalomBibleApp {
       paperEl.classList.add(animClass);
     }
 
-    // 구절 리스트 렌더링
+    // 구절 리스트 렌더링 (한글 구절 + 하단 스르륵 해설 및 NIV 영어 대조 구절)
     if (verseListEl) {
+      const nivBookData = (this.bibleNivDb && this.bibleNivDb[book]) ? this.bibleNivDb[book][chapter - 1] : null;
+      const chKey = `${book}_${chapter}`;
+      const isChNivActive = (this.activeNivChapter === chKey);
+
       verseListEl.innerHTML = verses.map((verseText, idx) => {
         const vNum = idx + 1;
         const isTarget = targetVerse && vNum === targetVerse;
+        const nivText = (nivBookData && nivBookData[idx]) ? nivBookData[idx] : '';
+        const vKey = `${chKey}_${vNum}`;
+        const isNivOpen = isChNivActive || this.openedNivVerses.has(vKey);
+
         return `
           <div class="bible-reader-verse ${isTarget ? 'is-target' : ''}" id="bverse_${vNum}" onclick="app.onBibleVerseClick('${book}', ${chapter}, ${vNum}, event)">
             <span class="bible-verse-num">${vNum}</span>
-            <span class="bible-verse-body">${verseText}</span>
+            <div class="bible-verse-content-col">
+              <div class="bible-verse-body">${verseText}</div>
+              <div class="bible-verse-niv-container ${isNivOpen ? 'is-open' : ''}" id="bniv_${vNum}">
+                <div class="bible-verse-niv-inner">
+                  <div class="bible-verse-niv-box">
+                    <span class="bible-verse-niv-tag">NIV</span>
+                    <span class="bible-verse-niv-text">${nivText}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         `;
       }).join('');
+
+      this.syncNivSubToolbarButton();
+
+      // 만약 현재 장이 NIV 활성인데 아직 DB가 로드되지 않았다면 비동기로 로드 후 텍스트 채우기
+      if (isChNivActive && !this.bibleNivDb) {
+        this.loadBibleNivDb().then(() => this.updateNivVersesInView());
+      }
     }
 
     // 이전 장 / 다음 장 라벨 및 버튼 상태 (시편은 '편', 기타는 '장' 단위 지능형 변환)
@@ -2415,15 +2856,12 @@ class ShalomBibleApp {
 
     // 타겟 구절로 부드럽게 스크롤하거나, 이전/다음 장 이동 시 항상 본문 맨 상단(1절)부터 표시
     if (targetVerse) {
-      setTimeout(() => {
-        const targetEl = document.getElementById(`bverse_${targetVerse}`);
-        if (targetEl && scrollArea) {
-          const rect = targetEl.getBoundingClientRect();
-          const areaRect = scrollArea.getBoundingClientRect();
-          const offset = rect.top - areaRect.top + scrollArea.scrollTop - (areaRect.height * 0.32);
-          scrollArea.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
-        }
-      }, 120);
+      this._isProgrammaticScroll = true;
+      const doCenter = () => {
+        this.scrollVerseToCenter(targetVerse, autoSelect, book, chapter);
+      };
+      setTimeout(doCenter, 40);
+      setTimeout(doCenter, 200);
     } else {
       // 🌟 이전/다음 장 이동 시 항상 본문 맨 상단(장 제목 & 1절)부터 온전히 보이도록 스크롤 초기화
       if ('scrollRestoration' in history) {
@@ -2450,6 +2888,8 @@ class ShalomBibleApp {
 
   navBibleReaderChapterWithAnim(dir) {
     this.clearVerseSelection();
+    this.activeNivChapter = null;
+    this.openedNivVerses.clear();
     // 🌟 이전/다음 장 전환 시 항상 맨 상단(1절 및 장 제목)부터 보이도록 스크롤 즉시 초기화
     if ('scrollRestoration' in history) {
       history.scrollRestoration = 'manual';
@@ -2675,6 +3115,15 @@ class ShalomBibleApp {
     scrollArea.addEventListener('scroll', () => {
       if (this._suppressScrollClose) return;
       this.closeBibleReaderSettingsPopover();
+
+      // 📜 구절 선택 팝업메뉴가 열려 있을 때 본문을 위/아래로 자연스럽게 스크롤하면 팝업메뉴 자동 해제
+      if (this.selectedVerseData && !this._isProgrammaticScroll) {
+        const currentY = scrollArea.scrollTop || window.scrollY || 0;
+        const scrollDiff = Math.abs(currentY - (this._verseSelectScrollTop || 0));
+        if (scrollDiff > 8) {
+          this.clearVerseSelection();
+        }
+      }
 
       if (!isReaderScrollTicking) {
         window.requestAnimationFrame(() => {
@@ -2913,6 +3362,27 @@ class ShalomBibleApp {
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
     });
+
+    // 📖 NIV 영어 대조 세그먼트 토글 동기화 (현재 열람 중인 권/장 기준)
+    const chKey = (this.currentReaderBook && this.currentReaderChapter) ? `${this.currentReaderBook}_${this.currentReaderChapter}` : '';
+    const isNiv = chKey ? (this.activeNivChapter === chKey) : false;
+    const badge = document.getElementById('bibleReaderNivBadge');
+    if (badge) {
+      badge.textContent = isNiv ? 'ON' : 'OFF';
+      badge.style.background = isNiv ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)';
+      badge.style.color = isNiv ? '#10B981' : '#F59E0B';
+    }
+    const btnOff = document.getElementById('btnNivToggleOff');
+    const btnOn = document.getElementById('btnNivToggleOn');
+    if (btnOff) {
+      btnOff.classList.toggle('active', !isNiv);
+      btnOff.setAttribute('aria-checked', !isNiv ? 'true' : 'false');
+    }
+    if (btnOn) {
+      btnOn.classList.toggle('active', isNiv);
+      btnOn.setAttribute('aria-checked', isNiv ? 'true' : 'false');
+    }
+    this.syncNivSubToolbarButton();
   }
 
   setBibleTtsGender(gender, e) {
@@ -2951,6 +3421,50 @@ class ShalomBibleApp {
     setTimeout(() => { this._suppressScrollClose = false; }, 400);
   }
 
+  // 📖 NIV 영어 대조 모드 설정 (현재 열람 중인 권/장만 한정 대조)
+  async setBibleNivMode(enabled, e) {
+    this.triggerHapticFeedback('light');
+    if (e) {
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+    }
+    this._suppressScrollClose = true;
+    if (!this.currentReaderBook || !this.currentReaderChapter) return;
+    const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
+
+    if (enabled) {
+      this.activeNivChapter = chKey;
+      if (!this.bibleNivDb) {
+        await this.loadBibleNivDb();
+      }
+      this.showToast(`${this.currentReaderBook} ${this.currentReaderChapter}장 NIV 대조 열림`);
+    } else {
+      this.activeNivChapter = null;
+      this.openedNivVerses.clear();
+      this.showToast('개역개정 단독 보기 모드');
+    }
+
+    this.updateNivVersesInView();
+    this.syncBibleReaderSettingsUI();
+    this.syncSelectedVerseNivButton();
+    setTimeout(() => { this._suppressScrollClose = false; }, 400);
+  }
+
+  async toggleBibleNivMode(e) {
+    if (!this.currentReaderBook || !this.currentReaderChapter) return;
+    const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
+    const isCurrentlyActive = (this.activeNivChapter === chKey);
+    await this.setBibleNivMode(!isCurrentlyActive, e);
+  }
+
+  syncNivSubToolbarButton() {
+    const btn = document.getElementById('btnSubToolbarNivToggle');
+    if (!btn || !this.currentReaderBook || !this.currentReaderChapter) return;
+    const chKey = `${this.currentReaderBook}_${this.currentReaderChapter}`;
+    const isActive = (this.activeNivChapter === chKey);
+    btn.classList.toggle('active', isActive);
+  }
+
   closeBibleReader() {
     this.clearVerseSelection();
     this.closeBibleReaderSettingsPopover();
@@ -2961,7 +3475,7 @@ class ShalomBibleApp {
   }
 
   // ==========================================
-  // 📌 성경 구절 선택 및 플로팅 옵션 액션 바 (복사, 공유, 이미지, AI)
+  // 📌 성경 구절 선택 및 플로팅 옵션 액션 바 (보관, 공유, 이미지, AI)
   // ==========================================
   onBibleVerseClick(book, chapter, verseNum, e) {
     if (e) e.stopPropagation();
@@ -2973,27 +3487,36 @@ class ShalomBibleApp {
     if (!bookData[chapter - 1] || !bookData[chapter - 1][verseNum - 1]) return;
     const verseText = bookData[chapter - 1][verseNum - 1];
 
-    // 만약 이미 선택된 구절을 다시 탭했다면 선택 해제 (토글)
-    if (this.selectedVerseData &&
-        this.selectedVerseData.book === book &&
-        this.selectedVerseData.chapter === chapter &&
-        this.selectedVerseData.verse === verseNum) {
+    // 성가대 앱 방식: 이미 선택된 구절을 다시 탭하면 메뉴 닫힘 (토글)
+    const isAlreadySelected = Boolean(
+      (this.selectedVerseData &&
+       this.selectedVerseData.book === book &&
+       Number(this.selectedVerseData.chapter) === Number(chapter) &&
+       Number(this.selectedVerseData.verse) === Number(verseNum)) ||
+      (e && e.target && e.target.closest('.bible-reader-verse.is-selected'))
+    );
+
+    if (isAlreadySelected) {
       this.clearVerseSelection();
+      this.triggerHapticFeedback('light');
       return;
     }
 
     this.selectBibleVerse(book, chapter, verseNum, verseText);
   }
 
-  selectBibleVerse(book, chapter, verseNum, text) {
+  selectBibleVerse(book, chapter, verseNum, text, ensureVisible = true) {
     this.stopVerseSpeech();
     document.querySelectorAll('.bible-reader-verse.is-selected').forEach(el => el.classList.remove('is-selected'));
 
     const targetEl = document.getElementById(`bverse_${verseNum}`);
     if (targetEl) targetEl.classList.add('is-selected');
 
+    this._verseSelectScrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+
     this.selectedVerseData = { book, chapter, verse: verseNum, text };
     this.syncSelectedVerseSaveButton();
+    this.syncSelectedVerseNivButton();
 
     // 🌟 사용자가 듣기 버튼을 누르기 전 0.5~1초 동안 백그라운드에서 즉시 사전 로드 (딜레이 0초 실현)
     this.preloadVerseSpeech(book, chapter, verseNum, text);
@@ -3001,8 +3524,11 @@ class ShalomBibleApp {
     const bar = document.getElementById('bibleVerseActionBar');
     if (bar && targetEl) {
       targetEl.after(bar);
+      bar.classList.remove('closing');
       bar.classList.remove('hidden');
-      this.ensureVerseActionVisible(targetEl, bar);
+      if (ensureVisible) {
+        this.ensureVerseActionVisible(targetEl, bar);
+      }
     }
 
     // 구절 선택 시 하단 독을 숨겨서 본문에만 온전히 집중되도록 지원
@@ -3013,23 +3539,82 @@ class ShalomBibleApp {
   }
 
   ensureVerseActionVisible(targetEl, bar) {
-    const scrollArea = document.getElementById('bibleReaderScrollArea');
-    if (!scrollArea || !targetEl || !bar) return;
+    if (!targetEl || !bar) return;
 
+    this._isProgrammaticScroll = true;
     setTimeout(() => {
-      const areaRect = scrollArea.getBoundingClientRect();
       const barRect = bar.getBoundingClientRect();
       const targetRect = targetEl.getBoundingClientRect();
+      const viewHeight = window.innerHeight || document.documentElement.clientHeight;
+      const bottomSafe = 84; // 하단 탭바 여백
 
       // 만약 액션 바 하단이 뷰포트 하단을 넘어가면 부드럽게 스크롤 보정
-      if (barRect.bottom > areaRect.bottom - 24) {
-        const offset = barRect.bottom - (areaRect.bottom - 24);
-        scrollArea.scrollBy({ top: offset, behavior: 'smooth' });
-      } else if (targetRect.top < areaRect.top + 16) {
-        const offset = targetRect.top - (areaRect.top + 16);
-        scrollArea.scrollBy({ top: offset, behavior: 'smooth' });
+      if (barRect.bottom > viewHeight - bottomSafe) {
+        const offset = barRect.bottom - (viewHeight - bottomSafe);
+        window.scrollBy({ top: offset, behavior: 'smooth' });
+      } else if (targetRect.top < 70) {
+        const offset = targetRect.top - 70;
+        window.scrollBy({ top: offset, behavior: 'smooth' });
       }
+
+      setTimeout(() => {
+        this._verseSelectScrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+        this._isProgrammaticScroll = false;
+      }, 350);
     }, 60);
+  }
+
+  // 🎯 성경 구절을 화면의 정확한 수직 정중앙에 위치시키는 정밀 스크롤 엔진
+  scrollVerseToCenter(verseNum, autoSelect = false, book = null, chapter = null) {
+    const targetEl = document.getElementById(`bverse_${verseNum}`);
+    if (!targetEl) return;
+
+    this._isProgrammaticScroll = true;
+
+    // 1. 요청 시 구절 선택 및 액션바 표시 (화면 하단 밀림 방지를 위해 ensureVisible = false 전달)
+    if (autoSelect && book && chapter && this.bibleFullDb && this.bibleFullDb[book]) {
+      const verseText = (this.bibleFullDb[book][chapter - 1] && this.bibleFullDb[book][chapter - 1][verseNum - 1]) || '';
+      this.selectBibleVerse(book, chapter, verseNum, verseText, false);
+    }
+
+    // 2. 화면 세로 정중앙 위치 정밀 계산
+    const rect = targetEl.getBoundingClientRect();
+    const currentScrollY = window.pageYOffset || document.documentElement.scrollTop || 0;
+    const targetAbsoluteTop = rect.top + currentScrollY;
+    const targetHeight = targetEl.offsetHeight || 50;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+
+    // 상단 고정 헤더(상단바 + 서브 툴바 약 95px)와 하단 탭바 여백을 감안한 뷰포트 정확한 수직 중심
+    const headerOffset = 95;
+    const bottomOffset = 70;
+    const visibleCenterY = headerOffset + (vh - headerOffset - bottomOffset) / 2;
+
+    const desiredScrollY = Math.max(0, Math.round(targetAbsoluteTop + (targetHeight / 2) - visibleCenterY));
+
+    // 3. window 스크롤 (부드러운 정중앙 이동)
+    window.scrollTo({
+      top: desiredScrollY,
+      behavior: 'smooth'
+    });
+    this._verseSelectScrollTop = desiredScrollY;
+
+    // 4. scrollArea 스크롤 (컨테이너 스크롤 모드 지원)
+    const scrollArea = document.getElementById('bibleReaderScrollArea');
+    if (scrollArea && scrollArea.scrollHeight > scrollArea.clientHeight) {
+      const areaRect = scrollArea.getBoundingClientRect();
+      const areaTargetTop = (rect.top - areaRect.top) + scrollArea.scrollTop;
+      const areaDesired = Math.max(0, Math.round(areaTargetTop + (targetHeight / 2) - (scrollArea.clientHeight / 2)));
+      scrollArea.scrollTo({
+        top: areaDesired,
+        behavior: 'smooth'
+      });
+    }
+
+    // 5. 스크롤 완료 후 사용자 인터랙션 스크롤 감지 플래그 복구
+    setTimeout(() => {
+      this._isProgrammaticScroll = false;
+      this._verseSelectScrollTop = window.scrollY || document.documentElement.scrollTop || desiredScrollY;
+    }, 500);
   }
 
   syncSelectedVerseSaveButton() {
@@ -3046,6 +3631,57 @@ class ShalomBibleApp {
       svg.setAttribute('fill', isSaved ? '#F59E0B' : 'none');
       svg.style.color = isSaved ? '#F59E0B' : 'currentColor';
     }
+  }
+
+  // 📌 선택된 구절의 NIV 영문 개별 토글 (현재 권/장에 한정 스르륵 열림 / 닫힘)
+  async toggleSelectedVerseNiv(e) {
+    this.triggerHapticFeedback('light');
+    if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+    if (!this.selectedVerseData) return;
+    const { book, chapter, verse: vNum } = this.selectedVerseData;
+    const vKey = `${book}_${chapter}_${vNum}`;
+    const container = document.getElementById(`bniv_${vNum}`);
+    if (!container) return;
+
+    if (!this.bibleNivDb) {
+      await this.loadBibleNivDb();
+      this.updateNivVersesInView();
+    }
+
+    const isOpen = container.classList.contains('is-open');
+    if (isOpen) {
+      container.classList.remove('is-open');
+      this.openedNivVerses.delete(vKey);
+      this.syncSelectedVerseNivButton(false);
+      this.showToast(`${vNum}절 NIV 영어 접기`);
+    } else {
+      const nivTextEl = container.querySelector('.bible-verse-niv-text');
+      if (nivTextEl && !nivTextEl.textContent.trim()) {
+        const nivText = (this.bibleNivDb && this.bibleNivDb[book] && this.bibleNivDb[book][chapter - 1])
+          ? this.bibleNivDb[book][chapter - 1][vNum - 1]
+          : '';
+        nivTextEl.textContent = nivText;
+      }
+      container.classList.add('is-open');
+      this.openedNivVerses.add(vKey);
+      this.syncSelectedVerseNivButton(true);
+      this.showToast(`${vNum}절 NIV 영어 대조`);
+    }
+  }
+
+  syncSelectedVerseNivButton(forcedState = null) {
+    const btn = document.getElementById('btnVerseActionNiv');
+    if (!btn || !this.selectedVerseData) return;
+    const { book, chapter, verse: vNum } = this.selectedVerseData;
+    const vKey = `${book}_${chapter}_${vNum}`;
+    const chKey = `${book}_${chapter}`;
+    const container = document.getElementById(`bniv_${vNum}`);
+    const isOpen = (forcedState !== null) ? forcedState : (
+      (container && container.classList.contains('is-open')) ||
+      (this.activeNivChapter === chKey) ||
+      this.openedNivVerses.has(vKey)
+    );
+    btn.classList.toggle('active', isOpen);
   }
 
   formatSavedDateTime(ts) {
@@ -3101,11 +3737,20 @@ class ShalomBibleApp {
     document.body.style.overflow = 'hidden';
   }
 
-  closeBibleReaderSavedSheet() {
+  closeBibleReaderSavedSheet(withAnim = true) {
     const sheet = document.getElementById('bibleReaderSavedSheet');
-    if (sheet) sheet.classList.add('hidden');
-    document.body.style.overflow = '';
-    document.documentElement.style.overflow = '';
+    if (!sheet || sheet.classList.contains('hidden')) return;
+    const finish = () => {
+      sheet.classList.add('hidden');
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+    if (withAnim) {
+      const card = sheet.querySelector('.bible-sheet-saved-card') || sheet.querySelector('.bible-sheet-card');
+      this.dismissBottomSheetWithAnimation(sheet, card, finish);
+    } else {
+      finish();
+    }
   }
 
   async renderBibleReaderSavedList() {
@@ -3182,7 +3827,8 @@ class ShalomBibleApp {
     const parsed = this.parseBibleReference(ref);
     if (!parsed) return;
     this.closeBibleReaderSavedSheet();
-    this.openBibleReader(parsed.book, parsed.chapter, parsed.start);
+    this.switchTab('bible');
+    this.openBibleReader(parsed.book, parsed.chapter, parsed.start, null, true);
     const unit = this.getBibleChapterUnit(parsed.book);
     this.showToast(`${parsed.book} ${parsed.chapter}${unit} ${parsed.start}절 말씀으로 이동했습니다.`);
   }
@@ -3336,27 +3982,35 @@ class ShalomBibleApp {
     this._bibleSearchBackdropDownTarget = null;
   }
 
-  closeBibleSearchSheet() {
+  closeBibleSearchSheet(withAnim = true) {
     const sheet = document.getElementById('bibleSearchSheet');
-    if (sheet) sheet.classList.add('hidden');
+    if (!sheet || sheet.classList.contains('hidden')) return;
 
     const input = document.getElementById('bibleSearchInput');
     if (input) input.blur();
 
-    if (window.visualViewport && this._onBibleSearchViewportResize) {
-      window.visualViewport.removeEventListener('resize', this._onBibleSearchViewportResize);
-      window.visualViewport.removeEventListener('scroll', this._onBibleSearchViewportResize);
-      this._onBibleSearchViewportResize = null;
-    }
+    const finish = () => {
+      sheet.classList.add('hidden');
+      if (window.visualViewport && this._onBibleSearchViewportResize) {
+        window.visualViewport.removeEventListener('resize', this._onBibleSearchViewportResize);
+        window.visualViewport.removeEventListener('scroll', this._onBibleSearchViewportResize);
+        this._onBibleSearchViewportResize = null;
+      }
+      const sheetCard = document.querySelector('#bibleSearchSheet .bible-sheet-search-card');
+      if (sheetCard) {
+        sheetCard.style.height = '';
+        sheetCard.style.maxHeight = '';
+      }
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
 
-    const sheetCard = document.querySelector('#bibleSearchSheet .bible-sheet-search-card');
-    if (sheetCard) {
-      sheetCard.style.height = '';
-      sheetCard.style.maxHeight = '';
+    if (withAnim) {
+      const card = sheet.querySelector('.bible-sheet-search-card') || sheet.querySelector('.bible-sheet-card');
+      this.dismissBottomSheetWithAnimation(sheet, card, finish);
+    } else {
+      finish();
     }
-
-    document.body.style.overflow = '';
-    document.documentElement.style.overflow = '';
   }
 
   clearBibleSearchInput(e) {
@@ -3672,7 +4326,8 @@ class ShalomBibleApp {
     if (q) this.saveRecentBibleSearch(q);
 
     this.closeBibleSearchSheet();
-    this.openBibleReader(book, chapter, verse);
+    this.switchTab('bible');
+    this.openBibleReader(book, chapter, verse, null, true);
     const unit = this.getBibleChapterUnit(book);
     this.showToast(`${book} ${chapter}${unit} ${verse}절 말씀으로 이동했습니다.`);
   }
@@ -3683,11 +4338,15 @@ class ShalomBibleApp {
     document.querySelectorAll('.bible-reader-verse.is-selected').forEach(el => el.classList.remove('is-selected'));
     const bar = document.getElementById('bibleVerseActionBar');
     const container = document.querySelector('.bible-reader-container');
-    if (bar) {
-      bar.classList.add('hidden');
-      if (container && bar.parentElement !== container) {
-        container.appendChild(bar);
-      }
+    if (bar && !bar.classList.contains('hidden')) {
+      bar.classList.add('closing');
+      setTimeout(() => {
+        bar.classList.add('hidden');
+        bar.classList.remove('closing');
+        if (container && bar.parentElement !== container) {
+          container.appendChild(bar);
+        }
+      }, 160);
     }
   }
 
@@ -4272,12 +4931,12 @@ class ShalomBibleApp {
 
     this.showBibleImageProgress(15, `"${pickedTheme.label}" 테마 배경을 준비했습니다.`, `${book} ${chapter}${unit} ${verse}절`);
 
-    // AI 생성 중 멈춤 없이 계속 변경되는 역동적 안내 문구들
+    // 묵상 생성 중 멈춤 없이 계속 변경되는 역동적 안내 문구들
     const DYNAMIC_MESSAGES = [
-      'AI가 말씀에 어울리는 은혜로운 묵상을 작성하고 있습니다...',
+      '말씀에 어울리는 은혜로운 묵상을 정성껏 짓고 있습니다...',
       '성경 구절의 깊은 은혜를 묵상하고 있습니다...',
       '마음에 평안과 위로를 주는 문장을 짓고 있습니다...',
-      '대원님을 위한 따뜻한 한 줄 묵상을 작성하고 있습니다...',
+      '성도님을 위한 따뜻한 한 줄 묵상을 작성하고 있습니다...',
       '말씀의 감동과 울림을 정성껏 다듬고 있습니다...',
       '은혜로운 한 줄 문장을 완성하고 있습니다...'
     ];
@@ -4386,11 +5045,20 @@ class ShalomBibleApp {
     document.body.style.overflow = 'hidden';
   }
 
-  closeBibleBookPicker() {
+  closeBibleBookPicker(withAnim = true) {
     const sheet = document.getElementById('bibleBookPickerSheet');
-    if (sheet) sheet.classList.add('hidden');
-    document.body.style.overflow = '';
-    document.documentElement.style.overflow = '';
+    if (!sheet || sheet.classList.contains('hidden')) return;
+    const finish = () => {
+      sheet.classList.add('hidden');
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+    if (withAnim) {
+      const card = sheet.querySelector('.bible-picker-sheet-modal');
+      this.dismissBottomSheetWithAnimation(sheet, card, finish);
+    } else {
+      finish();
+    }
   }
 
   switchBiblePickerTestament(testament) {
@@ -4499,11 +5167,20 @@ class ShalomBibleApp {
     await this.streamTextSmoothly(fullDeepContent, contentEl, controller.signal);
   }
 
-  closeBibleDeepSheet() {
+  closeBibleDeepSheet(withAnim = true) {
     const sheet = document.getElementById('bibleDeepSheet');
-    if (sheet) sheet.classList.add('hidden');
+    if (!sheet || sheet.classList.contains('hidden')) return;
     if (this._activeExaoneAbort) {
       try { this._activeExaoneAbort.abort(); } catch (e) {}
+    }
+    const finish = () => {
+      sheet.classList.add('hidden');
+    };
+    if (withAnim) {
+      const card = sheet.querySelector('.bible-sheet-card');
+      this.dismissBottomSheetWithAnimation(sheet, card, finish);
+    } else {
+      finish();
     }
   }
 
@@ -4580,7 +5257,7 @@ class ShalomBibleApp {
       if (textEl) textEl.textContent = `“${fromVerse.text}”`;
       if (presetsWrap) presetsWrap.classList.add('hidden');
       if (titleWrap) titleWrap.classList.remove('hidden');
-      if (tagEl) tagEl.textContent = '✨ AI 묵상';
+      if (tagEl) tagEl.textContent = '✨ 말씀 묵상';
       if (titleEl) titleEl.textContent = '지금 어떤 감정이나 마음 상태이신가요?';
       if (descEl) descEl.classList.add('hidden');
       if (input) input.placeholder = '나누고 싶은 기도제목이나 생각을 적어보세요 (비워두셔도 바로 묵상이 시작됩니다)';
@@ -4592,7 +5269,7 @@ class ShalomBibleApp {
       if (verseBox) verseBox.classList.add('hidden');
       if (presetsWrap) presetsWrap.classList.remove('hidden');
       if (titleWrap) titleWrap.classList.remove('hidden');
-      if (tagEl) tagEl.textContent = '✨ AI 묵상';
+      if (tagEl) tagEl.textContent = '✨ 말씀 묵상';
       if (titleEl) titleEl.textContent = `지금 어떤 감정이나 마음 상태이신가요?`;
       if (descEl) {
         descEl.classList.remove('hidden');
@@ -4611,14 +5288,23 @@ class ShalomBibleApp {
     this.openBibleCustomSheet(null);
   }
 
-  closeBibleCustomSheet() {
+  closeBibleCustomSheet(withAnim = true) {
     const sheet = document.getElementById('bibleCustomSheet');
-    if (sheet) sheet.classList.add('hidden');
+    if (!sheet || sheet.classList.contains('hidden')) return;
     if (this._activeExaoneAbort) {
       try { this._activeExaoneAbort.abort(); } catch (e) {}
     }
-    this.resetBibleCustomSheet();
-    this.activeCustomInputVerse = null;
+    const finish = () => {
+      sheet.classList.add('hidden');
+      this.resetBibleCustomSheet();
+      this.activeCustomInputVerse = null;
+    };
+    if (withAnim) {
+      const card = sheet.querySelector('.bible-sheet-card.bible-sheet-custom') || sheet.querySelector('.bible-sheet-card');
+      this.dismissBottomSheetWithAnimation(sheet, card, finish);
+    } else {
+      finish();
+    }
   }
 
   selectBibleCustomPreset(btnEl) {
@@ -4659,7 +5345,7 @@ class ShalomBibleApp {
     if (btn) {
       btn.disabled = true;
       btn.classList.add('is-loading');
-      btn.innerHTML = `<span>✨ AI 묵상 생성 중<span class="btn-dots-wave"><span>.</span><span>.</span><span>.</span></span></span>`;
+      btn.innerHTML = `<span>✨ 말씀 묵상 작성 중<span class="btn-dots-wave"><span>.</span><span>.</span><span>.</span></span></span>`;
     }
     resultBox.classList.remove('hidden');
 
@@ -4766,6 +5452,17 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     try {
       await this.streamExaoneToElement(prompt, resultContent, fallbackText, onRefDetected);
+    } catch (err) {
+      if (verifiedBox && verifiedBox.classList.contains('hidden')) {
+        verifiedBox.classList.remove('hidden');
+        verifiedBox.innerHTML = `
+          <div class="bible-verified-header">
+            <span class="bible-verified-ref">${fallbackVerse.ref}</span>
+            <span class="bible-verified-tag">기도 맞춤 성구</span>
+          </div>
+          <div class="bible-verified-quote">“${fallbackVerse.text}”</div>
+        `;
+      }
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -4859,7 +5556,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     targetEl.innerHTML = `
       <div class="bible-ai-progress-card">
         <div class="bible-ai-progress-header">
-          <span class="bible-ai-progress-title">AI 말씀 묵상 작성 중</span>
+          <span class="bible-ai-progress-title">말씀 묵상 작성 중</span>
           <span class="bible-ai-progress-pct" id="bibleAiProgressPct">16%</span>
         </div>
         <div class="bible-ai-progress-track"><div class="bible-ai-progress-fill" id="bibleAiProgressFill" style="width: 16%;"></div></div>

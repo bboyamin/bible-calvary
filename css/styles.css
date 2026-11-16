@@ -332,16 +332,17 @@ body.theme-midnight .app-header {
   display: flex;
   flex-direction: column;
   line-height: 1.25;
-  min-width: 125px;
+  min-width: 130px;
 }
 
 .logo-title {
-  font-family: 'MaruBuri', 'Gowun Batang', var(--font-serif);
-  font-size: 16.5px;
+  font-family: 'Cinzel', 'MaruBuri', 'Gowun Batang', var(--font-serif);
+  font-size: 14.5px;
   font-weight: 700;
   color: #FFFFFF;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
-  letter-spacing: -0.3px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   line-height: 1.25;
   height: 21px;
   display: flex;
@@ -379,7 +380,7 @@ body.theme-midnight .logo-sub {
   position: fixed !important;
   top: calc(max(8px, env(safe-area-inset-top, 0px)) + 50px) !important;
   right: max(14px, calc((100vw - 480px) / 2 + 14px)) !important;
-  z-index: 15000 !important;
+  z-index: 1000 !important;
   display: flex !important;
   align-items: center !important;
   gap: 6px !important;
@@ -1275,7 +1276,6 @@ body.theme-midnight .btn-header-install {
   flex-direction: column;
 }
 
-#tab-reels.tab-pane,
 #tab-hymn.tab-pane,
 #tab-meditation.tab-pane,
 #tab-saved.tab-pane {
@@ -4166,6 +4166,64 @@ body.theme-midnight .btn-header-install {
   pointer-events: auto !important;
   display: block !important;
   visibility: visible !important;
+}
+
+/* 🍞 범용 토스트 알림 플로팅 컨테이너 (화면 하단 네비게이션 위에 항상 플로팅 표시) */
+#toastContainer,
+.toast-container {
+  position: fixed;
+  bottom: calc(88px + env(safe-area-inset-bottom, 16px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 999999 !important;
+  pointer-events: none;
+  width: 92%;
+  max-width: 420px;
+}
+
+.toast-msg {
+  background: rgba(16, 50, 59, 0.96);
+  color: #F5DEC4;
+  border: 1px solid rgba(214, 165, 124, 0.45);
+  padding: 11px 20px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), 0 0 12px rgba(214, 165, 124, 0.2);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  animation: toastSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: auto;
+  word-break: keep-all;
+}
+
+body.theme-midnight .toast-msg {
+  background: rgba(22, 34, 48, 0.96);
+  color: #FFFFFF;
+  border-color: rgba(214, 165, 124, 0.4);
+}
+
+.toast-msg.fade-out {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: all 0.25s ease-out;
+}
+
+@keyframes toastSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* 공유 받은 항목 강조 하이라이트 애니메이션 */
@@ -7121,6 +7179,27 @@ body.theme-midnight .btn-header-install {
   }
 }
 
+@keyframes bibleSheetSlideDown {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+/* 📱 공통 바텀시트 스르륵 닫힘 애니메이션 */
+.bible-sheet-card.is-closing,
+.bible-picker-sheet-modal.is-closing {
+  animation: bibleSheetSlideDown 0.22s cubic-bezier(0.32, 0, 0.67, 0) forwards !important;
+}
+
+.bible-sheet-backdrop.is-closing,
+.bible-picker-sheet-overlay.is-closing {
+  opacity: 0 !important;
+  transition: opacity 0.22s ease-out !important;
+}
+
 .bible-sheet-handle {
   width: 40px;
   height: 4px;
@@ -7128,6 +7207,27 @@ body.theme-midnight .btn-header-install {
   background: #D0C4AE;
   margin: 10px auto 4px auto;
   flex-shrink: 0;
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.bible-sheet-handle::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  bottom: -16px;
+  left: -24px;
+  right: -24px;
+  cursor: grab;
+}
+
+.bible-sheet-handle:active {
+  cursor: grabbing;
+  transform: scaleX(1.1);
 }
 
 .bible-sheet-header {
@@ -8674,41 +8774,172 @@ body.theme-forest .bible-reader-overlay,
   transition: color 0.24s ease;
 }
 
-/* ✨ 릴스에서 본문으로 진입했을 때 해당 구절 자동 선택 하이라이트 (원복: 골드 림과 선명한 번호 뱃지, 줄바꿈 방지) */
+.bible-verse-content-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 📖 NIV 영어 대조 구절 스르륵 슬라이드다운 컨테이너 (CSS Grid 0fr -> 1fr 60fps 부드러운 아코디언 애니메이션) */
+.bible-verse-niv-container {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease, margin 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0;
+  margin-top: 0;
+  overflow: hidden;
+}
+
+.bible-verse-niv-container.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 7px;
+  margin-bottom: 5px;
+}
+
+.bible-verse-niv-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.bible-verse-niv-box {
+  padding: 9px 13px 10px 13px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.024);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  font-family: -apple-system, BlinkMacSystemFont, 'Charter', 'Georgia', 'Iowan Old Style', 'Times New Roman', serif;
+  font-size: calc(var(--bible-reader-fs, 16px) * 0.88);
+  line-height: 1.68;
+  letter-spacing: 0.01em;
+  color: var(--niv-text-color, #4B5563);
+  word-break: normal;
+  overflow-wrap: break-word;
+  transition: background 0.24s ease, border-color 0.24s ease, color 0.24s ease;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.bible-verse-niv-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Cinzel', -apple-system, sans-serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  color: var(--theme-text-muted, #64748B);
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+
+/* 4대 테마별 색상 지원 */
+body.theme-midnight .bible-verse-niv-box {
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #94A3B8;
+}
+body.theme-midnight .bible-verse-niv-tag {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #CBD5E1;
+}
+
+body.theme-sepia .bible-verse-niv-box {
+  background: rgba(140, 100, 60, 0.05);
+  border: 1px solid rgba(140, 100, 60, 0.10);
+  color: #5F4B32;
+}
+body.theme-sepia .bible-verse-niv-tag {
+  background: rgba(140, 100, 60, 0.08);
+  border-color: rgba(140, 100, 60, 0.12);
+  color: #785A3C;
+}
+
+body.theme-paper .bible-verse-niv-box {
+  background: rgba(0, 0, 0, 0.022);
+  border: 1px solid rgba(0, 0, 0, 0.07);
+  color: #4B5563;
+}
+body.theme-paper .bible-verse-niv-tag {
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.07);
+  color: #64748B;
+}
+
+body.theme-forest .bible-verse-niv-box {
+  background: rgba(34, 85, 45, 0.05);
+  border: 1px solid rgba(34, 85, 45, 0.10);
+  color: #374F3B;
+}
+body.theme-forest .bible-verse-niv-tag {
+  background: rgba(34, 85, 45, 0.08);
+  border-color: rgba(34, 85, 45, 0.12);
+  color: #43694A;
+}
+
+
+.btn-verse-action.active {
+  background: rgba(245, 158, 11, 0.22) !important;
+  color: #F59E0B !important;
+}
+
+/* ✨ 릴스에서 본문으로 진입했을 때 해당 구절 자동 선택 하이라이트 (인위적인 세로 바 없이 우아한 조판 하이라이트) */
 .bible-reader-verse.is-target {
-  background: var(--reader-target-bg, rgba(245, 158, 11, 0.16)) !important;
-  border-left: 3.5px solid #F59E0B !important;
-  border-radius: 4px 10px 10px 4px !important;
-  padding: 6px 6px 6px 8px !important;
-  margin: 3px 0 !important;
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.15) !important;
+  background: var(--reader-target-bg, rgba(245, 158, 11, 0.12)) !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 10px !important;
+  padding: 7px 10px !important;
+  margin: 2px 0 !important;
+  box-shadow: none !important;
 }
 
 .bible-reader-verse.is-target .bible-verse-num,
 .bible-reader-verse.is-target.is-selected .bible-verse-num {
-  background: #F59E0B !important;
-  color: #0F172A !important;
+  color: #F59E0B !important;
+  background: transparent !important;
   font-weight: 800 !important;
-  border-radius: 6px !important;
-  padding: 1px 6px !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+  padding: 0 !important;
+  box-shadow: none !important;
 }
 
 .bible-reader-verse.is-target .bible-verse-body {
-  color: var(--reader-target-text, #FFFDF5);
+  color: inherit !important;
   font-weight: inherit !important;
-  /* 굵어지지 않아 원문 줄바꿈 100% 보존 */
 }
 
-/* 📌 사용자가 직접 탭하여 선택한 구절 (글자 굵어짐과 줄바꿈 전혀 없이 은은한 좌측 바와 하이라이트 적용) */
+/* 📌 사용자가 직접 탭하여 선택한 구절 (인위적인 좌측 세로 바 없이 부드럽고 세련된 조판 하이라이트) */
 .bible-reader-verse.is-selected {
-  background: var(--reader-target-bg, rgba(245, 158, 11, 0.08)) !important;
-  border-left: 3px solid #F59E0B !important;
-  border-radius: 4px 10px 10px 4px !important;
-  padding: 6px 6px 6px 8px !important;
-  margin: 0 !important;
+  background: rgba(0, 0, 0, 0.035) !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 10px !important;
+  padding: 7px 10px !important;
+  margin: 2px 0 !important;
   outline: none !important;
   box-shadow: none !important;
+  transition: background 0.18s ease;
+}
+
+body.theme-midnight .bible-reader-verse.is-selected {
+  background: rgba(255, 255, 255, 0.055) !important;
+}
+
+body.theme-sepia .bible-reader-verse.is-selected {
+  background: rgba(180, 130, 70, 0.08) !important;
+}
+
+body.theme-paper .bible-reader-verse.is-selected {
+  background: rgba(0, 0, 0, 0.035) !important;
+}
+
+body.theme-forest .bible-reader-verse.is-selected {
+  background: rgba(34, 85, 45, 0.07) !important;
 }
 
 .bible-reader-verse.is-selected:not(.is-target) .bible-verse-num {
@@ -8721,29 +8952,59 @@ body.theme-forest .bible-reader-overlay,
 
 .bible-reader-verse.is-selected .bible-verse-body {
   font-weight: inherit !important;
-  /* 굵어지지 않아 원문 줄바꿈이 100% 동일하게 유지됨 */
 }
 
-/* 📌 선택된 구절 직하단 옵션 툴바 (보관, 공유, 말씀카드, AI묵상) - 인라인 컨텍스추얼 플로팅 바 */
+/* 📌 선택된 구절 직하단 옵션 툴바 - 아이콘 전용 미니멀 플로팅 알약 바 */
 .bible-verse-action-bar {
   position: relative;
   margin: 10px auto 14px auto;
   width: max-content;
-  max-width: calc(100% - 12px);
+  max-width: calc(100% - 24px);
   box-sizing: border-box;
-  background: var(--reader-dock-bg, rgba(20, 28, 43, 0.96));
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--reader-dock-border, rgba(255, 255, 255, 0.16));
-  border-radius: 14px;
-  padding: 5px 6px;
+  background: rgba(20, 28, 43, 0.94);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 4px 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.12);
   z-index: 25;
   animation: verseInlineExpand 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   forced-color-adjust: none !important;
+}
+
+.bible-verse-action-bar.closing {
+  opacity: 0 !important;
+  transform: scale(0.92) translateY(-4px) !important;
+  pointer-events: none !important;
+}
+
+body.theme-midnight .bible-verse-action-bar {
+  background: rgba(15, 23, 42, 0.94);
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+body.theme-sepia .bible-verse-action-bar {
+  background: rgba(250, 246, 239, 0.96);
+  border-color: rgba(180, 140, 90, 0.28);
+  box-shadow: 0 8px 24px rgba(90, 60, 30, 0.14), 0 2px 6px rgba(90, 60, 30, 0.08);
+}
+
+body.theme-paper .bible-verse-action-bar {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: rgba(0, 0, 0, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+body.theme-forest .bible-verse-action-bar {
+  background: rgba(232, 239, 231, 0.96);
+  border-color: rgba(46, 125, 50, 0.25);
+  box-shadow: 0 8px 24px rgba(30, 60, 35, 0.14), 0 2px 6px rgba(30, 60, 35, 0.06);
 }
 
 .bible-verse-action-bar.hidden {
@@ -8765,82 +9026,75 @@ body.theme-forest .bible-reader-overlay,
 .verse-action-buttons {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
 }
 
 .btn-verse-action {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  background: var(--reader-dock-btn-bg, rgba(255, 255, 255, 0.08));
-  border: 1px solid var(--reader-dock-btn-border, rgba(255, 255, 255, 0.12));
-  color: var(--reader-dock-btn-text, #F8FAFC) !important;
-  padding: 6px 9px;
-  border-radius: 9px;
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: -0.2px;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: #F8FAFC;
+  padding: 0;
   cursor: pointer;
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
   -webkit-tap-highlight-color: transparent;
-  white-space: nowrap;
+  position: relative;
+  outline: none;
+}
+
+body.theme-sepia .btn-verse-action,
+body.theme-paper .btn-verse-action,
+body.theme-forest .btn-verse-action {
+  color: #334155;
 }
 
 .btn-verse-action svg {
-  width: 14px;
-  height: 14px;
-  min-width: 14px;
+  width: 17px;
+  height: 17px;
+  min-width: 17px;
   flex-shrink: 0;
+  transition: transform 0.18s ease, color 0.18s ease;
 }
 
 .btn-verse-action:hover {
-  background: var(--reader-dock-btn-border, rgba(255, 255, 255, 0.18));
-  color: var(--reader-target-text, #FFFFFF) !important;
-  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  transform: translateY(-1px) scale(1.06);
+}
+
+body.theme-sepia .btn-verse-action:hover,
+body.theme-paper .btn-verse-action:hover,
+body.theme-forest .btn-verse-action:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #0F172A;
 }
 
 .btn-verse-action:active {
-  transform: scale(0.94);
+  transform: scale(0.90);
 }
 
+
+/* 보관됨 상태 (골드 하이라이트) */
 .btn-verse-action.is-saved {
-  background: rgba(245, 158, 11, 0.20);
-  border-color: rgba(245, 158, 11, 0.45);
-  color: #FCD34D !important;
-}
-
-.bible-reader-overlay.theme-midnight .btn-verse-action.is-saved {
-  background: rgba(245, 158, 11, 0.22);
-  border-color: rgba(245, 158, 11, 0.45);
-  color: #FCD34D !important;
-}
-
-.bible-reader-overlay.theme-sepia .btn-verse-action.is-saved,
-.bible-reader-overlay.theme-paper .btn-verse-action.is-saved,
-.bible-reader-overlay.theme-forest .btn-verse-action.is-saved {
-  background: rgba(217, 119, 6, 0.16);
-  border-color: rgba(217, 119, 6, 0.38);
-  color: #B45309 !important;
+  color: #F59E0B !important;
+  background: rgba(245, 158, 11, 0.14) !important;
 }
 
 .btn-verse-action.is-saved svg {
-  fill: currentColor;
-  color: inherit;
+  fill: #F59E0B !important;
+  color: #F59E0B !important;
 }
 
-/* 🔊 구절 음성 듣기(낭독) 활성 상태 - 기존 메뉴들과 완벽히 일치하는 미려한 틴트 */
+/* 🔊 음성 낭독 듣기 활성 상태 */
 .btn-verse-action.is-speaking {
-  background: rgba(16, 185, 129, 0.22) !important;
-  border-color: rgba(16, 185, 129, 0.45) !important;
-  color: #34D399 !important;
-}
-
-body.theme-sepia .btn-verse-action.is-speaking,
-body.theme-paper .btn-verse-action.is-speaking,
-body.theme-forest .btn-verse-action.is-speaking {
-  background: rgba(16, 185, 129, 0.16) !important;
-  border-color: rgba(16, 185, 129, 0.40) !important;
-  color: #047857 !important;
+  color: #10B981 !important;
+  background: rgba(16, 185, 129, 0.18) !important;
 }
 
 .btn-verse-action.is-speaking svg {
@@ -8848,47 +9102,9 @@ body.theme-forest .btn-verse-action.is-speaking {
 }
 
 @keyframes speechWavePulse {
-  0% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.15);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
-.btn-verse-action-close {
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
-  border-radius: 8px;
-  background: var(--reader-dock-btn-bg, rgba(255, 255, 255, 0.08));
-  border: 1px solid var(--reader-dock-btn-border, rgba(255, 255, 255, 0.12));
-  color: var(--reader-dock-btn-text, rgba(255, 255, 255, 0.7));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  margin-left: 2px;
-  transition: all 0.18s ease;
-  -webkit-tap-highlight-color: transparent;
-  flex-shrink: 0;
-}
-
-.btn-verse-action-close svg {
-  width: 13px;
-  height: 13px;
-  min-width: 13px;
-  flex-shrink: 0;
-}
-
-.btn-verse-action-close:hover {
-  background: var(--reader-dock-btn-border, rgba(255, 255, 255, 0.22));
-  color: var(--reader-target-text, #FFFFFF);
+  0% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+  100% { transform: scale(1); }
 }
 
 @media (max-width: 380px) {
@@ -10215,9 +10431,31 @@ body.theme-forest .btn-verse-action.is-speaking {
 .bible-picker-drag-handle {
   width: 40px;
   height: 4px;
-  background: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.28);
   border-radius: 999px;
   margin: 10px auto 0 auto;
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.bible-picker-drag-handle::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  bottom: -16px;
+  left: -24px;
+  right: -24px;
+  cursor: grab;
+}
+
+.bible-picker-drag-handle:active {
+  cursor: grabbing;
+  transform: scaleX(1.1);
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .bible-picker-sheet-header {
@@ -10840,18 +11078,23 @@ body.theme-forest .btn-verse-action.is-speaking {
    샬롬 바이블 - 하단 탭바 & 새찬송가 통합 스타일 (성가대앱 디자인 시스템)
    ========================================================================== */
 
-/* 1. 성경책 뷰어 및 릴스 위에서도 항상 최상단에 뜨는 프로스티드 글래스 도크 */
+/* 1. 성경책 뷰어 도크 z-index & 말씀카드 열림 시 완벽 숨김 */
 .app-tabbar {
-  z-index: 10800 !important;
+  z-index: 9999 !important;
+}
+
+body.bible-reels-open .app-tabbar,
+body.bible-reels-open .floating-bible-actions {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+  transform: translate3d(-50%, calc(100% + 32px), 0) !important;
 }
 
 /* 2. 성경 본문 스크롤 영역 하단 패딩 확보 (도크에 본문이 가려지지 않음) */
 .bible-reader-scroll {
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 14px)) !important;
-}
-
-.bible-reels-viewport {
-  padding-bottom: calc(80px + env(safe-area-inset-bottom, 14px)) !important;
 }
 
 /* 3. 새찬송가 645장 카드 리스트 UI */
@@ -11129,11 +11372,12 @@ body.theme-midnight .saved-tab-card {
   display: none !important;
 }
 
-/* 3. AI 묵상 탭 프리미엄 디자인 (성가대앱 디자인 시스템) */
-.meditation-pane-container {
-  padding: 16px 16px calc(96px + env(safe-area-inset-bottom, 14px));
-  max-width: 540px;
+/* 3. 말씀묵상 탭 프리미엄 디자인 (성가대앱 디자인 시스템) */
+.meditation-tab-container {
+  padding: 18px 16px calc(110px + env(safe-area-inset-bottom, 16px)) 16px;
+  max-width: 560px;
   margin: 0 auto;
+  box-sizing: border-box;
 }
 
 .meditation-header-box {
@@ -11172,7 +11416,7 @@ body.theme-midnight .meditation-badge-gold {
   font-family: 'Gowun Batang', serif;
   font-size: 19px;
   font-weight: 700;
-  color: #10323B;
+  color: var(--text-primary, #10323B);
   line-height: 1.4;
   margin-bottom: 6px;
 }
@@ -11183,7 +11427,7 @@ body.theme-midnight .meditation-main-title {
 
 .meditation-main-desc {
   font-size: 13px;
-  color: #5C7076;
+  color: var(--text-secondary, #5C7076);
   line-height: 1.5;
 }
 
@@ -11191,178 +11435,257 @@ body.theme-midnight .meditation-main-desc {
   color: #8FA6AD;
 }
 
-.meditation-chips-scroll {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  margin-bottom: 14px;
-  -webkit-overflow-scrolling: touch;
-}
-
-.meditation-chips-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.med-chip {
-  flex-shrink: 0;
-  padding: 7px 13px;
-  border-radius: 18px;
-  background: #FFFFFF;
-  border: 1px solid #E6E1D8;
-  color: #13262C;
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.16s ease;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-}
-
-.med-chip:active {
-  background: #FAF0E6;
-  border-color: #D6A57C;
-  color: #10323B;
-}
-
-body.theme-midnight .med-chip {
-  background: rgba(30, 41, 59, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #E2E8F0;
+.meditation-presets-grid {
+  margin-bottom: 16px;
 }
 
 .meditation-form-card {
   background: #FFFFFF;
-  border: 1px solid #E6E1D8;
-  border-radius: 18px;
-  padding: 16px;
+  border: 1px solid rgba(214, 165, 124, 0.25);
+  border-radius: 20px;
+  padding: 16px 18px;
   margin-bottom: 20px;
-  box-shadow: 0 4px 16px rgba(16, 50, 59, 0.04);
+  box-shadow: 0 4px 20px rgba(16, 50, 59, 0.04);
 }
 
 body.theme-midnight .meditation-form-card {
-  background: rgba(30, 41, 59, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  background: rgba(22, 34, 48, 0.85);
+  border: 1px solid rgba(214, 165, 124, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
 .meditation-input-area {
   width: 100%;
   background: #FAF8F5;
-  border: 1px solid #E6E1D8;
-  border-radius: 12px;
-  padding: 12px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  border-radius: 14px;
+  padding: 14px 16px;
   color: #13262C;
   font-size: 14.5px;
-  line-height: 1.6;
+  line-height: 1.65;
+  min-height: 84px;
   resize: none;
   outline: none;
   box-sizing: border-box;
   margin-bottom: 12px;
+  transition: all 0.2s ease;
 }
 
 .meditation-input-area:focus {
   border-color: #D6A57C;
   background: #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(214, 165, 124, 0.15);
 }
 
 body.theme-midnight .meditation-input-area {
   background: rgba(15, 23, 42, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
 }
 
 .meditation-form-bottom {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px;
 }
 
-.med-model-info {
-  font-size: 12px;
-  color: #94A3B8;
-  font-weight: 600;
-}
-
-.btn-med-submit {
-  display: flex;
+.btn-tab-med-submit {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-  border: none;
-  color: #0B1120;
-  padding: 9px 18px;
-  border-radius: 14px;
-  font-size: 13.5px;
-  font-weight: 800;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #1A3842 0%, #10262E 100%);
+  color: #F5DEC4;
+  border: 1px solid rgba(214, 165, 124, 0.35);
+  border-radius: 999px;
+  padding: 0 20px;
+  height: 42px;
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
-  transition: transform 0.16s ease;
+  box-shadow: 0 4px 14px rgba(16, 38, 46, 0.18);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.btn-med-submit:active {
+.btn-tab-med-submit:active {
   transform: scale(0.96);
 }
 
-.meditation-result-card {
-  background: rgba(30, 41, 59, 0.85);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  border-radius: 18px;
-  padding: 18px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+body.theme-midnight .btn-tab-med-submit {
+  background: linear-gradient(135deg, #244854 0%, #17323C 100%);
+  border-color: rgba(214, 165, 124, 0.45);
 }
 
-.med-result-top {
+/* 🌿 단일 프리미엄 묵상 결과 카드 (경직된 다중 테두리 박스 완전 탈피) */
+.tab-med-result-card {
+  background: #FAF8F5;
+  border: 1px solid rgba(214, 165, 124, 0.28);
+  border-radius: 20px;
+  padding: 22px 20px;
+  margin-top: 18px;
+  box-shadow: 0 6px 24px rgba(16, 50, 59, 0.04);
+  animation: fadeInModal 0.25s ease;
+}
+
+.tab-med-result-card.hidden {
+  display: none !important;
+}
+
+body.theme-midnight .tab-med-result-card {
+  background: rgba(22, 34, 48, 0.85);
+  border: 1px solid rgba(214, 165, 124, 0.22);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+/* 추천 성구 인라인 콜아웃 */
+.tab-med-verse-quote {
+  background: rgba(214, 165, 124, 0.1);
+  border-left: 3.5px solid #D6A57C;
+  border-radius: 4px 14px 14px 4px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.tab-med-verse-quote.hidden {
+  display: none !important;
+}
+
+body.theme-midnight .tab-med-verse-quote {
+  background: rgba(214, 165, 124, 0.08);
+  border-left-color: #D6A57C;
+}
+
+.tab-med-verse-quote .bible-verified-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 12px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 8px;
 }
 
-.med-sender-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.med-sender-avatar {
-  font-size: 20px;
-}
-
-.med-sender-name {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #F59E0B;
-}
-
-.med-sender-time {
-  font-size: 11px;
-  color: #94A3B8;
-}
-
-.btn-med-copy {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #E2E8F0;
-  padding: 5px 10px;
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.med-result-body {
+.tab-med-verse-quote .bible-verified-ref {
   font-family: 'Gowun Batang', serif;
   font-size: 15.5px;
-  line-height: 1.8;
-  color: #F8FAFC;
+  font-weight: 700;
+  color: #B37D54;
+}
+
+body.theme-midnight .tab-med-verse-quote .bible-verified-ref {
+  color: #F5DEC4;
+}
+
+.tab-med-verse-quote .bible-verified-tag {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(214, 165, 124, 0.22);
+  color: #8F5E33;
+}
+
+body.theme-midnight .tab-med-verse-quote .bible-verified-tag {
+  background: rgba(214, 165, 124, 0.15);
+  color: #F5DEC4;
+}
+
+.tab-med-verse-quote .bible-verified-quote {
+  font-family: 'Gowun Batang', serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.76;
+  color: #1E2530;
+}
+
+body.theme-midnight .tab-med-verse-quote .bible-verified-quote {
+  color: #F0F4F6;
+}
+
+/* 묵상 & 기도문 본문 (외곽 박스 없이 유려한 텍스트 캔버스) */
+.tab-med-content {
+  font-family: 'Gowun Batang', 'Pretendard', serif;
+  font-size: 15.5px;
+  line-height: 1.9;
+  color: #242E35;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  padding: 2px 2px 8px 2px;
+}
+
+body.theme-midnight .tab-med-content {
+  color: #E2E8F0;
+}
+
+/* 하단 액션 버튼 그룹 */
+.tab-med-result-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(214, 165, 124, 0.18);
+}
+
+.btn-tab-med-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-tab-med-action:active {
+  transform: scale(0.95);
+}
+
+.btn-tab-med-card {
+  background: rgba(214, 165, 124, 0.15);
+  border: 1px solid rgba(214, 165, 124, 0.4);
+  color: #8F5E33;
+}
+
+body.theme-midnight .btn-tab-med-card {
+  background: rgba(214, 165, 124, 0.15);
+  border-color: rgba(214, 165, 124, 0.35);
+  color: #F5DEC4;
+}
+
+.btn-tab-med-copy {
+  background: #FFFFFF;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  color: #4B5563;
+}
+
+body.theme-midnight .btn-tab-med-copy {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #E2E8F0;
+}
+
+/* 복사 성공 시 명확한 즉시 시각적 피드백 */
+.btn-tab-med-copy.is-copied {
+  background: #E8F5E9 !important;
+  border-color: #4CAF50 !important;
+  color: #2E7D32 !important;
+  box-shadow: 0 2px 10px rgba(76, 175, 80, 0.25) !important;
+}
+
+body.theme-midnight .btn-tab-med-copy.is-copied {
+  background: rgba(46, 125, 50, 0.28) !important;
+  border-color: #66BB6A !important;
+  color: #A5D6A7 !important;
+}
+
+/* 📌 상단 헤더 우측 액션 버튼들(검색, Aa, 보관함)은 성경 본문 탭(bible)에서만 표시 */
+body:not([data-active-tab="bible"]) .header-actions {
+  display: none !important;
 }
 
 

@@ -265,8 +265,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // 1. /api/exaone 엔드포인트 처리
-  if (pathname === '/api/exaone') {
+  // 1. /api/exaone 또는 /api/chat 엔드포인트 처리
+  if (pathname === '/api/exaone' || pathname === '/api/chat') {
     if (req.method === 'GET') {
       const refParam = parsedUrl.searchParams.get('ref');
       if (refParam) {
@@ -508,7 +508,7 @@ const server = http.createServer(async (req, res) => {
           }));
         } catch (err) {
           res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
-          res.end(JSON.stringify({ error: 'AI API 호출 실패', message: err.message }));
+          res.end(JSON.stringify({ error: '묵상 서비스 호출 실패', message: err.message }));
         }
       } catch (err) {
         res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });

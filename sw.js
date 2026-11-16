@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shalom-bible-v1';
+const CACHE_NAME = 'calvary-bible-v440';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -7,6 +7,7 @@ const STATIC_ASSETS = [
   '/js/bible-reels-data.js',
   '/data/hymns.json',
   '/data/bible-full.json',
+  '/data/bible-niv.json',
   '/manifest.json',
   '/assets/icon-192.png',
   '/assets/icon-512.png',
@@ -14,6 +15,7 @@ const STATIC_ASSETS = [
 ];
 
 self.addEventListener('install', event => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(cache => {
       return cache.addAll(STATIC_ASSETS).catch(err => {
@@ -21,7 +23,6 @@ self.addEventListener('install', event => {
       });
     })
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
@@ -41,6 +42,20 @@ self.addEventListener('fetch', event => {
   // API 요청은 항상 네트워크 우선
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(fetch(event.request));
+    return;
+  }
+
+  // HTML 문서는 항상 최신 버전을 받기 위해 Network First, Fallback to Cache
+  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(event.request).then(res => {
+        if (res && res.status === 200) {
+          const resClone = res.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, resClone));
+        }
+        return res;
+      }).catch(() => caches.match(event.request))
+    );
     return;
   }
 
