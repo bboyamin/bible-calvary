@@ -738,9 +738,8 @@ class ShalomBibleApp {
       return;
     }
 
-    const displayList = list.slice(0, 100);
-    container.innerHTML = displayList.map(h => `
-      <div class="hymn-card-item" onclick="app.openHymnPlayer(${h.num})">
+    container.innerHTML = list.map(h => `
+      <div class="hymn-card-item" id="hymn_card_${h.num}" onclick="app.openHymnPlayer(${h.num})">
         <div class="hymn-card-left">
           <span class="hymn-num-badge">${h.num}장</span>
           <div class="hymn-info">
@@ -758,6 +757,28 @@ class ShalomBibleApp {
         </button>
       </div>
     `).join('');
+  }
+
+  jumpToHymnRange(num) {
+    this.triggerHapticFeedback('light');
+    if (this.currentHymnCat && this.currentHymnCat !== 'all') {
+      const allChip = document.querySelector('#tab-hymn .bible-theme-chip');
+      if (allChip) {
+        document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c => c.classList.remove('active'));
+        allChip.classList.add('active');
+      }
+      this.filterHymns('', 'all');
+    }
+    const target = document.getElementById(`hymn_card_${num}`) || document.querySelector(`.hymn-card-item:nth-child(${num})`);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      target.style.transition = 'background 0.3s ease';
+      const origBg = target.style.background;
+      target.style.background = 'rgba(214, 165, 124, 0.25)';
+      setTimeout(() => {
+        target.style.background = origBg;
+      }, 900);
+    }
   }
 
   openHymnPlayer(hymnNum) {
