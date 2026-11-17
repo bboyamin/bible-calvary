@@ -568,10 +568,8 @@
     <div class="pane-header"
       style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
       <div>
-        <h2 class="pane-title" style="font-size: 19px; font-weight: 800; color: var(--text-primary, #10323B);">새찬송가
-          645장</h2>
-        <p class="pane-desc" style="color: var(--text-secondary, #5C7076); font-size: 12.5px; margin-top: 2px;">전곡
-          645장 고화질 오프라인 악보 수록</p>
+        <h2 class="pane-title" style="font-size: 19px; font-weight: 800; color: var(--text-primary, #10323B);">새찬송가</h2>
+        <p class="pane-desc" style="color: var(--text-secondary, #5C7076); font-size: 12.5px; margin-top: 2px;">은혜로운 찬양과 전곡 악보</p>
       </div>
       <!-- 조율 피치 파이프 열기 버튼 -->
       <button type="button" class="btn-pitch-pipe-open" onclick="app.openPitchPipeModal()" title="조율용 첫 음 피치 건반 열기">
@@ -601,32 +599,34 @@
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="text" id="hymnSearchInput" placeholder="장 번호(예: 1) 또는 제목·가사 검색..."
+        <input type="text" id="hymnSearchInput" placeholder="장 번호(예: 1) 또는 찬송 제목 검색..."
           oninput="app.filterHymns(this.value, app.currentHymnCat)"
           style="flex: 1; background: transparent; border: none; outline: none; color: var(--text-primary, #13262C); font-size: 14.5px;">
       </div>
     </div>
 
-    <!-- 성가대앱 스타일 카테고리 칩 바 -->
-    <div class="bible-theme-bar" style="position: static; margin-bottom: 14px;">
+    <!-- 찬송가 주제별 칩 바 -->
+    <div class="bible-theme-bar hymn-theme-bar" style="position: static; margin-bottom: 14px;">
       <button type="button" class="bible-theme-chip active"
-        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, 'all')">전체
-        645장</button>
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, 'all')">전체</button>
       <button type="button" class="bible-theme-chip"
-        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '예배')">예배</button>
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '찬양|경배')">찬양과 경배</button>
       <button type="button" class="bible-theme-chip"
-        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '찬양')">찬양</button>
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '예배|송영|봉헌')">예배와 송영</button>
       <button type="button" class="bible-theme-chip"
-        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '성자')">예수
-        그리스도</button>
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '예수|고난|부활|성탄')">예수 그리스도</button>
       <button type="button" class="bible-theme-chip"
         onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '성령')">성령강림</button>
       <button type="button" class="bible-theme-chip"
-        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '기도')">기도와
-        간구</button>
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '은혜|감사')">은혜와 감사</button>
       <button type="button" class="bible-theme-chip"
-        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '인도')">인도와
-        보호</button>
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '기도|간구')">기도와 간구</button>
+      <button type="button" class="bible-theme-chip"
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '믿음|소망')">믿음과 소망</button>
+      <button type="button" class="bible-theme-chip"
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '위로|평안|치유')">평안과 위로</button>
+      <button type="button" class="bible-theme-chip"
+        onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '전도|선교|헌신')">선교와 전도</button>
     </div>
 
     <!-- 찬송가 카드 목록 컨테이너 -->

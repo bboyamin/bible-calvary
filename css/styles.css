@@ -6288,6 +6288,50 @@ body.theme-midnight .toast-msg {
   transform: translateY(-0.5px);
 }
 
+/* 🎵 찬송가 탭 전용 고대비 테마 칩 (라이트/미드나잇 완벽 가독성) */
+#tab-hymn .bible-theme-chip {
+  background: #FFFFFF;
+  border: 1px solid rgba(16, 50, 59, 0.14);
+  color: #4A5568;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+#tab-hymn .bible-theme-chip:hover {
+  background: #FAF7F2;
+  color: #13262C;
+  border-color: rgba(214, 165, 124, 0.5);
+}
+
+#tab-hymn .bible-theme-chip.active {
+  background: linear-gradient(135deg, #1A3842 0%, #10262E 100%);
+  border-color: #10262E;
+  color: #F5DEC4;
+  font-weight: 700;
+  box-shadow: 0 3px 12px rgba(16, 38, 46, 0.22);
+}
+
+body.theme-midnight #tab-hymn .bible-theme-chip {
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #94A3B8;
+  box-shadow: none;
+}
+
+body.theme-midnight #tab-hymn .bible-theme-chip:hover {
+  background: rgba(30, 41, 59, 0.95);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+body.theme-midnight #tab-hymn .bible-theme-chip.active {
+  background: linear-gradient(135deg, #244854 0%, #17323C 100%);
+  border-color: rgba(214, 165, 124, 0.5);
+  color: #F5DEC4;
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+}
+
 .bible-saved-badge {
   display: inline-flex;
   align-items: center;

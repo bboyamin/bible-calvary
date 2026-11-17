@@ -720,10 +720,11 @@ class ShalomBibleApp {
 
     let list = Array.isArray(this.hymnsData) ? this.hymnsData : [];
     if (cat !== 'all') {
-      list = list.filter(h => h.cat && h.cat.includes(cat));
+      const keys = cat.split('|');
+      list = list.filter(h => h.cat && keys.some(k => h.cat.includes(k)));
     }
     if (keyword) {
-      const q = keyword.toLowerCase();
+      const q = keyword.toLowerCase().trim();
       list = list.filter(h => h.num.toString() === q || h.title.toLowerCase().includes(q) || (h.cat && h.cat.toLowerCase().includes(q)));
     }
 
