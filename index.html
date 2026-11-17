@@ -118,7 +118,7 @@
   </script>
 
   <!-- Stylesheet (밝고 세련된 프리미엄 바이블 스타일) -->
-  <link rel="stylesheet" href="css/styles.css?v=460">
+  <link rel="stylesheet" href="css/styles.css?v=461">
 </head>
 
 <body>
@@ -638,15 +638,20 @@
   <!-- 5) 🔖 보관함 탭 -->
   <section id="tab-saved" class="tab-pane">
     <div class="pane-header"
-      style="margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between;">
+      style="margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
       <div>
-        <h2 class="pane-title" style="font-size: 19px; font-weight: 800; color: var(--text-primary, #10323B);">말씀
-          책갈피</h2>
-        <p class="pane-desc" style="color: var(--text-secondary, #5C7076); font-size: 12.5px; margin-top: 2px;">내가
-          보관한 은혜의 말씀 목록</p>
+        <h2 class="pane-title" style="font-size: 19px; font-weight: 800; color: var(--text-primary, #10323B);">보관함</h2>
+        <p class="pane-desc" style="color: var(--text-secondary, #5C7076); font-size: 12.5px; margin-top: 2px;">내가 보관한 말씀과 찬송가</p>
       </div>
       <span id="savedTabCountBadge"
         style="background: rgba(214, 165, 124, 0.15); border: 1px solid rgba(214, 165, 124, 0.35); color: #B37D54; padding: 4px 10px; border-radius: 12px; font-size: 12.5px; font-weight: 700;">0개</span>
+    </div>
+
+    <!-- 보관함 세부 필터 (전체 / 말씀 / 찬송가) -->
+    <div class="bible-theme-bar saved-theme-bar" style="position: static; margin-bottom: 12px;">
+      <button type="button" class="bible-theme-chip active" id="chipSavedAll" onclick="app.setSavedTabFilter('all')">전체</button>
+      <button type="button" class="bible-theme-chip" id="chipSavedBible" onclick="app.setSavedTabFilter('bible')">말씀</button>
+      <button type="button" class="bible-theme-chip" id="chipSavedHymn" onclick="app.setSavedTabFilter('hymn')">찬송가</button>
     </div>
 
     <div id="savedTabListContainer" style="display: flex; flex-direction: column; gap: 10px;">
@@ -1368,6 +1373,11 @@
           </div>
         </div>
         <div class="hymn-sheet-header-right">
+          <button type="button" class="btn-hymn-sheet-save" id="btnHymnSheetBookmark" onclick="app.toggleCurrentHymnSave()" title="찬송가 보관" aria-label="찬송가 보관">
+            <svg id="iconHymnSheetBookmark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </button>
           <button type="button" class="btn-hymn-sheet-zoom" onclick="app.toggleHymnSheetZoom()" title="확대/축소 토글" aria-label="악보 확대 및 축소">
             <svg id="iconHymnZoom" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <circle cx="11" cy="11" r="8"></circle>
@@ -1447,7 +1457,7 @@
 
   <!-- Scripts -->
   <script src="js/bible-reels-data.js?v=412"></script>
-  <script src="js/app.js?v=460"></script>
+  <script src="js/app.js?v=461"></script>
 </body>
 
 </html>

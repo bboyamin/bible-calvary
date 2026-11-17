@@ -11416,30 +11416,70 @@ body.theme-midnight .hymn-meta {
   color: #94A3B8;
 }
 
-.btn-hymn-play-action {
-  flex-shrink: 0;
+.hymn-card-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
-  background: rgba(214, 165, 124, 0.15);
-  border: 1px solid rgba(214, 165, 124, 0.35);
-  color: #B37D54;
-  padding: 6px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
-.btn-hymn-play-action:active {
+.btn-hymn-action-icon {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(214, 165, 124, 0.12);
+  border: 1px solid rgba(214, 165, 124, 0.28);
+  color: #B37D54;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0;
+}
+
+.btn-hymn-action-icon:hover {
+  background: rgba(214, 165, 124, 0.24);
+  transform: scale(1.04);
+}
+
+.btn-hymn-action-icon:active {
+  transform: scale(0.92);
   background: #D6A57C;
   color: #FFFFFF;
 }
 
-body.theme-midnight .btn-hymn-play-action {
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+.btn-hymn-action-icon.btn-hymn-bookmark.is-saved {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: #F59E0B;
+  color: #D97706;
+}
+
+body.theme-midnight .btn-hymn-action-icon {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #94A3B8;
+}
+
+body.theme-midnight .btn-hymn-action-icon:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+}
+
+body.theme-midnight .btn-hymn-action-icon:active {
+  background: #F59E0B;
+  color: #0F172A;
+}
+
+body.theme-midnight .btn-hymn-action-icon.btn-hymn-bookmark.is-saved {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: #F59E0B;
   color: #F59E0B;
+}
+
+.btn-hymn-play-action {
+  flex-shrink: 0;
 }
 
 /* 🎵 새찬송가 645장 전체화면 악보 뷰어 (모든 기기 100% 최적화 & 상하단 잘림 완전 해결) */
@@ -11584,6 +11624,43 @@ body.theme-midnight .hymn-sheet-theme {
   justify-content: center;
   cursor: pointer;
   transition: all 0.18s ease;
+}
+
+.btn-hymn-sheet-save {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: #FFFFFF;
+  color: #5C7076;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.btn-hymn-sheet-save:active {
+  transform: scale(0.92);
+  background: #FAF0E6;
+}
+
+.btn-hymn-sheet-save.is-saved {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: #F59E0B;
+  color: #D97706;
+}
+
+body.theme-midnight .btn-hymn-sheet-save {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: #CBD5E1;
+}
+
+body.theme-midnight .btn-hymn-sheet-save.is-saved {
+  background: rgba(245, 158, 11, 0.25);
+  border-color: #F59E0B;
+  color: #F59E0B;
 }
 
 .btn-hymn-sheet-zoom:active {
@@ -11815,9 +11892,39 @@ body.theme-midnight .saved-tab-card {
 
 .saved-tab-text {
   font-family: 'Gowun Batang', serif;
-  font-size: 15.5px;
+  font-size: 15px;
   line-height: 1.7;
+  color: var(--text-primary, #1E293B);
+}
+
+body.theme-midnight .saved-tab-text {
   color: #E2E8F0;
+}
+
+.saved-tab-hymn-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: rgba(214, 165, 124, 0.2);
+  color: #B37D54;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+body.theme-midnight .saved-tab-hymn-badge {
+  background: rgba(245, 158, 11, 0.2);
+  color: #F59E0B;
+}
+
+.saved-tab-hymn-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary, #10323B);
+}
+
+body.theme-midnight .saved-tab-hymn-title {
+  color: #F8FAFC;
 }
 
 
