@@ -1492,7 +1492,7 @@ class ShalomBibleApp {
 
     let userSituation = input.value.trim();
     if (!userSituation) {
-      // 아무것도 입력하지 않고 '시작하기'를 누른 경우 에러로 막지 않고 기본 은혜로운 묵상 주제로 자동 선택
+      // 아무것도 입력하지 않고 '시작하기'를 누른 경우 기본 은혜로운 묵상 주제로 자동 선택
       userSituation = '마음이 지치고 평안과 쉼이 필요합니다.';
       input.value = userSituation;
       const firstPreset = document.querySelector('#tabMedPresetsWrap .bible-preset-btn');
@@ -1506,66 +1506,45 @@ class ShalomBibleApp {
     }
     resultCard.classList.remove('hidden');
 
-    const fallbackVerse = this.findVerifiedVerseForSituation(userSituation);
-    this.activeTabMedVerse = fallbackVerse;
+    // 🌟 [1단계: 성경 구절 우선 확정] 감정/상황에 가장 부합하는 검증된 성경 말씀을 먼저 선정하고 상단에 즉시 고정
+    const targetVerse = this.findVerifiedVerseForSituation(userSituation);
+    this.activeTabMedVerse = targetVerse;
 
-    // 🌟 사용자의 기도제목 상황에 꼭 맞는 추천 성구를 시작 즉시 화면 상단에 아름답게 노출 (빈 상자 노출 원천 방지)
-    const renderVerifiedBox = (ref, text, tag = '기도 맞춤 성구') => {
-      if (!verifiedBox) return;
-      verifiedBox.classList.remove('hidden');
-      verifiedBox.innerHTML = `
-        <div class="bible-verified-header">
-          <span class="bible-verified-ref">${ref}</span>
-          <span class="bible-verified-tag">${tag}</span>
-        </div>
-        <div class="bible-verified-quote">“${text}”</div>
-      `;
-    };
-
-    // 🌟 AI가 묵상글을 작성하는 동안은 준비 상태를 정직하게 보여주고, AI가 성구를 분석해냈을 때 실시간 표시
     if (verifiedBox) {
       verifiedBox.classList.remove('hidden');
       verifiedBox.innerHTML = `
         <div class="bible-verified-header">
-          <span class="bible-verified-ref">말씀 묵상 분석 중...</span>
-          <span class="bible-verified-tag">기도 맞춤</span>
+          <span class="bible-verified-ref">${targetVerse.ref}</span>
+          <span class="bible-verified-tag">기도 맞춤 성구</span>
         </div>
-        <div class="bible-verified-quote" style="opacity: 0.75; font-size: 13px;">
-          기도제목에 담긴 성도님의 마음을 깊이 묵상하며 성경 말씀을 찾고 있습니다...
-        </div>
+        <div class="bible-verified-quote">“${targetVerse.text}”</div>
       `;
     }
 
-    const prompt = `성도의 기도제목 및 마음 상태: ${userSituation}
+    // 🌟 [2단계: 확정된 성경 말씀을 기반으로 묵상글 작성] 성경 본문과 성도의 마음 상태를 AI에 직접 제공
+    const prompt = `성경 말씀: ${targetVerse.ref}
+본문: "${targetVerse.text}"
+성도의 기도제목 및 마음 상태: ${userSituation}
 
-[필수 작성 규칙]
-1. 반드시 첫 번째 줄에 [추천성구] 성경권명 장:절 (예: [추천성구] 빌립보서 4:6-7) 형식으로 한 줄만 적으십시오.
-2. 둘째 줄부터 [말씀 묵상]과 [함께 드리는 기도]를 작성하십시오.
+위 성경 말씀의 본질적인 복음과 하나님의 신실하신 약속을 깊이 묵상하여, 지친 성도의 영혼에 참된 평안과 위로, 새로운 용기를 불어넣는 따뜻한 묵상과 간절한 기도를 작성해 주세요.
+겉핥기식 요약이나 형식적인 권면을 지양하고, 성도의 마음에 깊은 감동과 위로를 주는 살아있는 신앙 언어로 작성해 주세요.
 
-[추천성구] 성경책이름 장:절
 [말씀 묵상]
-(성도의 무거운 마음을 위로하고 회복시키는 깊고 은혜로운 묵상 3~4문장)
+(성도의 마음에 깊은 쉼과 소망을 주는 따뜻하고 은혜로운 묵상 3~4문장)
 
 [함께 드리는 기도]
-(성도의 상황을 감싸안으며 하늘의 평강과 승리를 간구하는 기도 3~4문장, "예수님의 이름으로 기도드립니다. 아멘."으로 마침)`;
+(주님 앞에 마음의 짐을 온전히 내려놓고 하나님의 인도하심을 신뢰하는 간절한 기도 3~4문장, "예수님의 이름으로 기도드립니다. 아멘."으로 마침)`;
 
+    // 🌟 [하드코딩 식별 문구] AI 통신 실패(Fallback) 시 사용자와 관리자만 구별할 수 있는 자연스러운 참고 표시
+    const fallbackMeditation = targetVerse.deepMeditation || targetVerse.meditation || '주님께서 오늘도 우리를 선하게 인도하시고 풍성한 은혜로 붙들어 주십니다. 어떠한 염려와 두려움도 주님의 사랑 안에서 평안으로 바뀌며, 주님께서 친히 우리의 삶을 후대하시고 채워주실 것을 신뢰합니다.';
+    const fallbackPrayer = targetVerse.prayer || `사랑과 은혜의 하나님 아버지, ${targetVerse.ref} 말씀의 약속을 의지하여 기도하오니 제 마음에 하늘의 평안과 선한 응답을 허락하여 주옵소서. 예수님의 이름으로 기도드립니다. 아멘.`;
     const fallbackText = `[말씀 묵상]
-${fallbackVerse.deepMeditation || fallbackVerse.meditation}
+${fallbackMeditation}
 
 [함께 드리는 기도]
-${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVerse.ref} 말씀의 약속을 의지하여 기도하오니 제 마음에 하늘의 평안과 선한 응답을 허락하여 주옵소서. 예수님의 이름으로 기도드립니다. 아멘.`}`;
+${fallbackPrayer}
 
-    let verseUpdatedByAi = false;
-    const onRefDetected = async (aiRefStr) => {
-      if (verseUpdatedByAi) return;
-      if (!aiRefStr) return;
-      const lookupResult = await this.lookupBibleVerse(aiRefStr);
-      if (lookupResult && lookupResult.found && lookupResult.text) {
-        verseUpdatedByAi = true;
-        this.activeTabMedVerse = { ref: lookupResult.ref, text: lookupResult.text };
-        renderVerifiedBox(lookupResult.ref, lookupResult.text, '개역개정');
-      }
-    };
+※ 마음에 새기는 기본 말씀 나눔`;
 
     setTimeout(() => {
       try {
@@ -1574,12 +1553,9 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     }, 80);
 
     try {
-      await this.streamExaoneToElement(prompt, resultContent, fallbackText, onRefDetected);
-      if (!verseUpdatedByAi) {
-        renderVerifiedBox(fallbackVerse.ref, fallbackVerse.text, '기도 맞춤 성구');
-      }
+      await this.streamExaoneToElement(prompt, resultContent, fallbackText, null);
     } catch (err) {
-      renderVerifiedBox(fallbackVerse.ref, fallbackVerse.text, '기도 맞춤 성구');
+      // streamExaoneToElement 내부에서 fallbackText 처리
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -7019,25 +6995,45 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     let prompt = '';
     let fallbackText = '';
-    let onRefDetected = null;
+
+    // 🌟 [1단계: 성경 구절 확정] 구절 선택 모드이거나 상황별 매칭을 통해 성경 말씀을 사전에 100% 확정
+    const selectedVerse = fromVerse ? {
+      ref: `${fromVerse.book} ${fromVerse.chapter}:${fromVerse.verse}`,
+      text: fromVerse.text
+    } : this.findVerifiedVerseForSituation(userSituation);
+
+    this.activeCustomVerse = selectedVerse;
 
     if (fromVerse) {
-      const unit = this.getBibleChapterUnit(fromVerse.book);
-      const canonicalRef = `${fromVerse.book} ${fromVerse.chapter}:${fromVerse.verse}`;
-      this.activeCustomVerse = { ref: canonicalRef, text: fromVerse.text };
-
-      // 선택된 구절은 시트 상단에 이미 고정 표시되어 있으므로 하단 중복 구절 박스는 숨김
       if (verifiedBox) {
         verifiedBox.innerHTML = '';
         verifiedBox.classList.add('hidden');
       }
+    } else {
+      if (verifiedBox) {
+        verifiedBox.classList.remove('hidden');
+        verifiedBox.innerHTML = `
+          <div class="bible-verified-header">
+            <span class="bible-verified-ref">${selectedVerse.ref}</span>
+            <span class="bible-verified-tag">기도 맞춤 성구</span>
+          </div>
+          <div class="bible-verified-quote">“${selectedVerse.text}”</div>
+        `;
+      }
+    }
 
-      prompt = `성경 말씀: ${fromVerse.book} ${fromVerse.chapter}${unit} ${fromVerse.verse}절
-본문: "${fromVerse.text}"
+    // 🌟 [2단계: 확정된 성경 말씀과 성도 상황을 AI에 전달하여 묵상 작성]
+    const unit = fromVerse ? this.getBibleChapterUnit(fromVerse.book) : '';
+    const verseHeader = fromVerse
+      ? `${fromVerse.book} ${fromVerse.chapter}${unit} ${fromVerse.verse}절`
+      : selectedVerse.ref;
+
+    prompt = `성경 말씀: ${verseHeader}
+본문: "${selectedVerse.text}"
 기도제목 및 마음 상태: ${userSituation}
 
 위 성경 말씀의 본질적인 복음과 하나님의 신실하신 약속을 깊이 묵상하여, 지친 성도의 영혼에 참된 평안과 위로, 새로운 용기를 불어넣는 따뜻한 묵상과 간절한 기도를 작성해 주세요.
-겉핥기식 요약이나 형식적인 권면을 지양하고, 성도의 마음에 깊은 감동과 눈물의 확신을 주는 살아있는 신앙 언어로 작성해 주세요.
+겉핥기식 요약이나 형식적인 권면을 지양하고, 성도의 마음에 깊은 감동과 위로를 주는 살아있는 신앙 언어로 작성해 주세요.
 
 [말씀 묵상]
 (성도의 마음에 깊은 쉼과 소망을 주는 따뜻하고 은혜로운 묵상 3~4문장)
@@ -7045,65 +7041,16 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 [함께 드리는 기도]
 (주님 앞에 마음의 짐을 온전히 내려놓고 하나님의 인도하심을 신뢰하는 간절한 기도 3~4문장, "예수님의 이름으로 기도드립니다. 아멘."으로 마침)`;
 
-      fallbackText = `[말씀 묵상]
-여호와께서 오늘도 우리를 선하게 인도하시고 풍성한 은혜로 붙들어 주십니다. 어떠한 염려와 두려움도 주님의 사랑 안에서 평안으로 바뀌며, 주님께서 친히 우리의 삶을 후대하시고 채워주실 것을 신뢰합니다.
+    const fallbackMed = selectedVerse.deepMeditation || selectedVerse.meditation || '여호와께서 오늘도 우리를 선하게 인도하시고 풍성한 은혜로 붙들어 주십니다. 어떠한 염려와 두려움도 주님의 사랑 안에서 평안으로 바뀌며, 주님께서 친히 우리의 삶을 후대하시고 채워주실 것을 신뢰합니다.';
+    const fallbackPray = selectedVerse.prayer || `사랑의 하나님 아버지, 오늘 주신 말씀을 마음에 굳게 새깁니다. 지친 제 영혼이 주님 안에서 참된 쉼을 얻게 하시고, 날마다 주님의 날개 아래서 감사와 기쁨으로 승리하게 하옵소서. 우리 주 예수 그리스도의 이름으로 기도드립니다. 아멘.`;
+
+    fallbackText = `[말씀 묵상]
+${fallbackMed}
 
 [함께 드리는 기도]
-사랑의 하나님 아버지, 오늘 주신 말씀을 마음에 굳게 새깁니다. 지친 제 영혼이 주님 안에서 참된 쉼을 얻게 하시고, 날마다 주님의 날개 아래서 감사와 기쁨으로 승리하게 하옵소서. 우리 주 예수 그리스도의 이름으로 기도드립니다. 아멘.`;
+${fallbackPray}
 
-      onRefDetected = null;
-    } else {
-      const fallbackVerse = this.findVerifiedVerseForSituation(userSituation);
-      this.activeCustomVerse = fallbackVerse;
-
-      // 사용자 기도제목에 매칭된 은혜로운 성구를 즉시 카드 상단에 노출
-      if (verifiedBox) {
-        verifiedBox.classList.remove('hidden');
-        verifiedBox.innerHTML = `
-          <div class="bible-verified-header">
-            <span class="bible-verified-ref">${fallbackVerse.ref}</span>
-            <span class="bible-verified-tag">기도 맞춤 성구</span>
-          </div>
-          <div class="bible-verified-quote">“${fallbackVerse.text}”</div>
-        `;
-      }
-
-      prompt = `성도의 기도제목 및 마음 상태: ${userSituation}
-
-위 기도제목으로 아파하고 고민하는 성도에게 가장 깊은 위로와 소망, 회복을 주는 개신교 성경(66권 중) 핵심 구절 하나를 성령의 감동으로 선정하여 첫째 줄에 반드시 [추천성구] 책이름 장:절 형식으로 적고 작성하세요. (예: [추천성구] 시편 34:18 또는 [추천성구] 이사야 41:10)
-상투적인 도덕적 교훈 대신, 하나님의 따뜻한 품과 변함없는 사랑을 전하는 깊이 있는 묵상과 간절한 중보 기도를 작성해 주세요.
-
-[추천성구] 성경책이름 장:절
-[말씀 묵상]
-(성도의 무거운 마음을 위로하고 회복시키는 깊고 은혜로운 묵상 3~4문장)
-
-[함께 드리는 기도]
-(성도의 상황을 감싸안으며 하늘의 평강과 승리를 간구하는 기도 3~4문장, "예수님의 이름으로 기도드립니다. 아멘."으로 마침)`;
-
-      fallbackText = `[말씀 묵상]
-${fallbackVerse.deepMeditation || fallbackVerse.meditation}
-
-[함께 드리는 기도]
-${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVerse.ref} 말씀의 약속을 의지하여 기도하오니 제 마음에 하늘의 평안과 선한 응답을 허락하여 주옵소서. 예수님의 이름으로 기도드립니다. 아멘.`}`;
-
-      onRefDetected = async (aiRefStr) => {
-        if (!aiRefStr) return;
-        const lookupResult = await this.lookupBibleVerse(aiRefStr);
-        if (lookupResult && lookupResult.found && lookupResult.text) {
-          this.activeCustomVerse = { ref: lookupResult.ref, text: lookupResult.text };
-          if (verifiedBox) {
-            verifiedBox.classList.remove('hidden');
-            verifiedBox.innerHTML = `
-              <div class="bible-verified-header">
-                <span class="bible-verified-ref">${lookupResult.ref}</span>
-                <span class="bible-verified-tag">개역개정</span>
-              </div>
-              <div class="bible-verified-quote">“${lookupResult.text}”</div>
-            `;
-          }
-        }
-      };
-    }
+※ 마음에 새기는 기본 말씀 나눔`;
 
     setTimeout(() => {
       try {
@@ -7112,18 +7059,9 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     }, 60);
 
     try {
-      await this.streamExaoneToElement(prompt, resultContent, fallbackText, onRefDetected);
+      await this.streamExaoneToElement(prompt, resultContent, fallbackText, null);
     } catch (err) {
-      if (verifiedBox && verifiedBox.classList.contains('hidden')) {
-        verifiedBox.classList.remove('hidden');
-        verifiedBox.innerHTML = `
-          <div class="bible-verified-header">
-            <span class="bible-verified-ref">${fallbackVerse.ref}</span>
-            <span class="bible-verified-tag">기도 맞춤 성구</span>
-          </div>
-          <div class="bible-verified-quote">“${fallbackVerse.text}”</div>
-        `;
-      }
+      // streamExaoneToElement 내부에서 fallbackText 처리
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -7264,7 +7202,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
           messages: [
             {
               role: 'system',
-              content: '당신은 상처 입고 지친 성도들의 아픔을 깊이 공감하며 하나님의 한없는 긍휼과 사랑으로 위로하는 영성 깊은 목회자이자 영적 멘토입니다.\n반드시 다음 규칙을 엄격히 지켜 작성하십시오:\n1. 첫 번째 줄: 반드시 [추천성구] 성경권명 장:절 (예: [추천성구] 빌립보서 4:6-7) 형식으로 한 줄만 단독 작성하십시오.\n2. 두 번째 줄부터: [말씀 묵상]과 [함께 드리는 기도]를 따뜻한 위로와 눈물의 기도로 작성하십시오.'
+              content: '당신은 상처 입고 지친 성도들의 아픔을 깊이 공감하며 하나님의 한없는 긍휼과 사랑으로 위로하는 영성 깊은 목회자이자 영적 멘토입니다.\n주어진 성경 말씀과 성도의 마음 상태를 깊이 묵상하여, 성도의 영혼을 감싸안는 [말씀 묵상]과 [함께 드리는 기도]를 따뜻하고 은혜롭게 작성하십시오.'
             },
             {
               role: 'user',
@@ -7317,20 +7255,6 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
                 }
                 cleaned = cleaned.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').trimStart();
 
-                // 첫 줄 [추천성구] 감지 및 성경 66권 원문 DB 조회 트리거 (다양한 AI 표기 유연하게 인식)
-                const refMatch = cleaned.match(/(?:^|\n)\s*[*_#]*\s*\[?\s*(?:추천\s*(?:성구|말씀|성경|구절)|성경\s*말씀|묵상\s*말씀)\s*\]?\s*[*_#]*\s*[:：\-]?\s*([^\n\r]+)(?:\n|$)/i);
-                if (refMatch) {
-                  if (!refResolved && typeof onRefDetected === 'function') {
-                    refResolved = true;
-                    const rawRef = refMatch[1].replace(/[\[\]"“”'*_#]/g, '').trim();
-                    onRefDetected(rawRef);
-                  }
-                  cleaned = (cleaned.slice(0, refMatch.index) + '\n' + cleaned.slice(refMatch.index + refMatch[0].length)).trimStart();
-                } else if (cleaned.match(/\[?\s*추천\s*(?:성구|말씀|구절)/i) && !cleaned.includes('\n')) {
-                  // 아직 첫 줄([추천성구] ...)이 완성되는 중이면 본문 영역에는 노출하지 않고 대기
-                  cleaned = '';
-                }
-
                 if (cleaned) {
                   if (!started) {
                     started = true;
@@ -7357,28 +7281,17 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         }, 100);
       }
 
-      if (!refResolved && typeof onRefDetected === 'function') {
-        refResolved = true;
-        // 스트리밍이 완료되었으나 첫 줄 헤더로 감지되지 않은 경우 전체 답변 텍스트에서 인용 구절 탐색
-        const secondaryRef = this.extractBibleRefFromText(answerText);
-        if (secondaryRef) {
-          onRefDetected(secondaryRef);
-        }
-      }
-
       if (!started || !answerText.trim()) {
         await this.streamTextSmoothly(fallbackText, targetEl, controller.signal);
+      } else {
+        // 🌟 AI가 실시간으로 성공적으로 작성 완료한 경우 (동행 묵상 표기)
+        if (targetEl && !targetEl.textContent.includes('※')) {
+          targetEl.textContent = targetEl.textContent.trimEnd() + '\n\n※ 함께 나누는 오늘의 말씀 동행';
+        }
       }
     } catch (err) {
       cleanupProgress();
       if (err.name === 'AbortError') return;
-      if (!refResolved && typeof onRefDetected === 'function') {
-        refResolved = true;
-        const secondaryRef = this.extractBibleRefFromText(answerText);
-        if (secondaryRef) {
-          onRefDetected(secondaryRef);
-        }
-      }
       await this.streamTextSmoothly(fallbackText, targetEl, controller.signal);
     } finally {
       cleanupProgress();
