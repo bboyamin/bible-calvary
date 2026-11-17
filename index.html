@@ -918,12 +918,12 @@
     </div>
   </div>
 
-  <!-- 📖 성경 말씀 묵상 릴스 전체화면 뷰 -->
-  <div id="modalBibleReels" class="bible-reels-overlay hidden" role="dialog" aria-modal="true" aria-label="성경 말씀 묵상">
+  <!-- 📖 성경 말씀카드 릴스 전체화면 뷰 -->
+  <div id="modalBibleReels" class="bible-reels-overlay hidden" role="dialog" aria-modal="true" aria-label="말씀카드">
     <!-- 1. 상단 바 -->
     <div class="bible-reels-topbar">
       <div class="bible-topbar-left">
-        <span class="bible-topbar-title">말씀과 묵상</span>
+        <span class="bible-topbar-title">말씀카드</span>
         <span id="bibleReelHeaderCount" class="bible-topbar-counter">01 / 50</span>
       </div>
       <div class="bible-topbar-right">
@@ -931,10 +931,6 @@
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
           <span>보관함</span>
           <span id="bibleSavedCountBadge" class="bible-saved-badge">0</span>
-        </button>
-        <button type="button" class="btn-bible-ai-custom" onclick="app.openBibleCustomSheet()" aria-label="맞춤 말씀 묵상 열기" title="맞춤 말씀 묵상 열기">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.912 5.813a2 2 0 001.275 1.275L21 12l-5.813 1.912a2 2 0 00-1.275 1.275L12 21l-1.912-5.813a2 2 0 00-1.275-1.275L3 12l5.813-1.912a2 2 0 001.275-1.275L12 3z"/></svg>
-          <span>말씀묵상</span>
         </button>
         <button type="button" class="btn-bible-close" onclick="app.closeBibleReelsModal()" title="닫기" aria-label="말씀 화면 닫기">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>

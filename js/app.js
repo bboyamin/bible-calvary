@@ -5797,6 +5797,12 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
   openBibleCustomSheet(fromVerse = null) {
     this.triggerHapticFeedback('light');
+    // 🌟 인자(성경 구절) 없이 호출될 경우 주메뉴의 전용 '말씀묵상' 탭으로 전환
+    if (!fromVerse) {
+      this.closeBibleReelsModal();
+      this.switchTab('meditation');
+      return;
+    }
     const sheet = document.getElementById('bibleCustomSheet');
     if (!sheet) return;
     if (this._activeExaoneAbort) {
@@ -5833,21 +5839,6 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       if (submitBtnLabel) submitBtnLabel.textContent = `✨ 말씀 묵상 시작하기`;
       const verifiedBox = document.getElementById('bibleCustomVerifiedBox');
       if (verifiedBox) verifiedBox.classList.add('hidden');
-    } else {
-      // 2. 릴스 메인 상단에서 진입했을 때 (맞춤 성구 탐색)
-      if (verseBox) verseBox.classList.add('hidden');
-      if (presetsWrap) presetsWrap.classList.remove('hidden');
-      if (titleWrap) titleWrap.classList.remove('hidden');
-      if (tagEl) tagEl.textContent = '✨ 말씀 묵상';
-      if (titleEl) titleEl.textContent = `지금 어떤 감정이나 마음 상태이신가요?`;
-      if (descEl) {
-        descEl.classList.remove('hidden');
-        descEl.textContent = `마음에 품은 생각이나 고민을 편하게 나누어 주시면, 꼭 맞는 위로의 말씀과 따뜻한 기도를 전해드립니다.`;
-      }
-      if (input) input.placeholder = `현재 마음 상태나 감정, 기도제목을 편하게 적어보세요...`;
-      if (submitBtnLabel) submitBtnLabel.textContent = `✨ 말씀 묵상 시작하기`;
-      const verifiedBox = document.getElementById('bibleCustomVerifiedBox');
-      if (verifiedBox) verifiedBox.classList.remove('hidden');
     }
 
     sheet.classList.remove('hidden');
