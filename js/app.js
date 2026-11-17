@@ -109,6 +109,10 @@ class ShalomBibleApp {
     this._speechQueueToken = 0;
     this.isSpeakingVerse = false;
     this.isSpeakingChapter = false;
+    this.chapterSpeechCurrentVerse = 0;
+    this.chapterSpeechPausedBook = null;
+    this.chapterSpeechPausedChapter = null;
+    this.chapterSpeechPausedVerse = 0;
 
     // 📖 NIV 영어 성경 대조 전역 상태 (모든 권/장/절 일괄 대조 및 영구 기억)
     this.isNivGlobalMode = (localStorage.getItem('calvary_bible_niv_mode') === 'true');
@@ -2732,7 +2736,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   async openBibleReader(book, chapter, targetVerse = null, sourceItem = null, autoSelect = false) {
-    this.stopChapterSpeech();
+    const isDifferentChapter = (this.currentReaderBook !== book || this.currentReaderChapter !== chapter);
+    this.stopChapterSpeech(isDifferentChapter);
     const modal = document.getElementById('modalBibleReader');
     const loadingEl = document.getElementById('bibleReaderLoading');
     const verseListEl = document.getElementById('bibleReaderVerseList');
@@ -2973,7 +2978,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   navBibleReaderChapterWithAnim(dir) {
-    this.stopChapterSpeech();
+    this.stopChapterSpeech(true);
     this.clearVerseSelection();
     if (!this.isNivGlobalMode) {
       this.activeNivChapter = null;
@@ -3550,7 +3555,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   closeBibleReader() {
-    this.stopChapterSpeech();
+    this.stopChapterSpeech(true);
     this.clearVerseSelection();
     this.closeBibleReaderSettingsPopover();
     this.closeBibleReaderSavedSheet();
@@ -4843,7 +4848,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   // ==========================================
-  // 🔊 장 전체 연속 말씀 낭독 (처음부터 끝까지 자동 연속 통독)
+  // 🔊 장 전체 연속 말씀 낭독 (처음부터 끝까지 자동 연속 통독 & 중단 위치 이어듣기)
   // ==========================================
   toggleChapterSpeech(e) {
     if (e) {
@@ -4853,14 +4858,16 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     this.triggerHapticFeedback('light');
 
     if (this.isSpeakingChapter) {
-      this.stopChapterSpeech();
-      this.showToast('장 말씀 낭독을 정지했습니다.');
+      const pausedVerseNum = (this.chapterSpeechCurrentVerse || 0) + 1;
+      const unit = this.getBibleChapterUnit(this.currentReaderBook);
+      this.stopChapterSpeech(false); // 일시 정지 (중단 위치 보존)
+      this.showToast(`${this.currentReaderBook} ${this.currentReaderChapter}${unit} ${pausedVerseNum}절에서 일시 정지했습니다.`);
       return;
     }
     this.startChapterSpeech();
   }
 
-  stopChapterSpeech() {
+  stopChapterSpeech(resetProgress = false) {
     this.isSpeakingChapter = false;
     this._speechQueueToken++;
 
@@ -4875,6 +4882,12 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       window.speechSynthesis.cancel();
     }
 
+    if (resetProgress) {
+      this.chapterSpeechPausedBook = null;
+      this.chapterSpeechPausedChapter = null;
+      this.chapterSpeechPausedVerse = 0;
+    }
+
     // 낭독 하이라이트 해제
     document.querySelectorAll('.bible-reader-verse.is-speaking-target').forEach(el => {
       el.classList.remove('is-speaking-target');
@@ -4883,8 +4896,13 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const btn = document.getElementById('btnChapterSpeech');
     if (btn) {
       btn.classList.remove('is-speaking');
-      btn.setAttribute('title', '장 전체 말씀 낭독 듣기');
-      btn.setAttribute('aria-label', '장 전체 말씀 낭독 듣기');
+      if (!resetProgress && this.chapterSpeechPausedVerse > 0) {
+        btn.setAttribute('title', `${this.chapterSpeechPausedVerse + 1}절부터 이어서 듣기`);
+        btn.setAttribute('aria-label', `${this.chapterSpeechPausedVerse + 1}절부터 이어서 듣기`);
+      } else {
+        btn.setAttribute('title', '장 전체 말씀 낭독 듣기');
+        btn.setAttribute('aria-label', '장 전체 말씀 낭독 듣기');
+      }
     }
   }
 
@@ -4899,32 +4917,53 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     // 단일 구절 낭독이 돌고 있었다면 정지
     this.stopVerseSpeech();
-    this.stopChapterSpeech();
+
+    // 동일한 권/장에서 중단된 위치가 있는지 확인
+    const isSameChapter = (this.chapterSpeechPausedBook === book && this.chapterSpeechPausedChapter === chapter);
+    const resumeIdx = (isSameChapter && typeof this.chapterSpeechPausedVerse === 'number' && this.chapterSpeechPausedVerse > 0 && this.chapterSpeechPausedVerse < verses.length)
+      ? this.chapterSpeechPausedVerse
+      : 0;
+
+    // 이전 재생 상태 정리 (중단 위치는 보존)
+    this.stopChapterSpeech(false);
 
     this.isSpeakingChapter = true;
+    this.chapterSpeechCurrentVerse = resumeIdx;
+    this.chapterSpeechPausedBook = book;
+    this.chapterSpeechPausedChapter = chapter;
+    this.chapterSpeechPausedVerse = resumeIdx;
     const token = ++this._speechQueueToken;
 
     const btn = document.getElementById('btnChapterSpeech');
     if (btn) {
       btn.classList.add('is-speaking');
-      btn.setAttribute('title', '말씀 낭독 정지');
-      btn.setAttribute('aria-label', '말씀 낭독 정지');
+      btn.setAttribute('title', '말씀 낭독 일시 정지');
+      btn.setAttribute('aria-label', '말씀 낭독 일시 정지');
     }
 
     const unit = this.getBibleChapterUnit(book);
     const gender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
     const speed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
 
-    this.showToast(`${book} ${chapter}${unit} 전편 낭독을 시작합니다.`);
+    if (resumeIdx > 0) {
+      this.showToast(`${book} ${chapter}${unit} ${resumeIdx + 1}절부터 이어서 낭독합니다.`);
+    } else {
+      this.showToast(`${book} ${chapter}${unit} 전편 낭독을 시작합니다.`);
+    }
 
     const playVerseAt = async (idx) => {
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
       if (idx >= verses.length) {
-        this.stopChapterSpeech();
+        this.stopChapterSpeech(true); // 완료 시 위치 리셋
         this.showToast(`${book} ${chapter}${unit} 말씀 낭독이 은혜롭게 완료되었습니다.`);
         return;
       }
+
+      this.chapterSpeechCurrentVerse = idx;
+      this.chapterSpeechPausedBook = book;
+      this.chapterSpeechPausedChapter = chapter;
+      this.chapterSpeechPausedVerse = idx;
 
       const vNum = idx + 1;
       const rawText = verses[idx];
@@ -4993,6 +5032,9 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
+      // 현재 절 완료 후 다음 절 인덱스로 갱신
+      this.chapterSpeechPausedVerse = idx + 1;
+
       // 구절 간 0.5초 호흡 휴지 후 다음 절로 이동
       setTimeout(() => {
         if (this.isSpeakingChapter && token === this._speechQueueToken) {
@@ -5001,7 +5043,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }, 500);
     };
 
-    playVerseAt(0);
+    playVerseAt(resumeIdx);
   }
 
   resetVerseSpeechUI() {
