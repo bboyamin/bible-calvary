@@ -9253,7 +9253,7 @@ body.theme-forest .bible-reader-verse.is-selected {
   -webkit-backdrop-filter: blur(24px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 999px;
-  padding: 4px 6px;
+  padding: 5px 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -9313,13 +9313,13 @@ body.theme-forest .bible-verse-action-bar {
 .verse-action-buttons {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 9px;
 }
 
 .btn-verse-action {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -9431,26 +9431,26 @@ body.theme-forest .btn-verse-action:hover {
   }
 
   .bible-verse-action-bar {
-    padding: 4px 5px;
+    padding: 5px 8px;
     max-width: calc(100% - 10px);
-    border-radius: 12px;
+    border-radius: 999px;
   }
 
   .verse-action-buttons {
-    gap: 3px;
+    gap: 8px;
   }
 
   .btn-verse-action {
-    padding: 5px 7px;
-    font-size: 11px;
-    gap: 3px;
-    border-radius: 7px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    border-radius: 50%;
   }
 
   .btn-verse-action svg {
-    width: 13px;
-    height: 13px;
-    min-width: 13px;
+    width: 17px;
+    height: 17px;
+    min-width: 17px;
   }
 
   .btn-verse-action-close {
@@ -9786,6 +9786,7 @@ body.theme-forest .btn-verse-action:hover {
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
+  flex-shrink: 0 !important;
   border-bottom: 1px solid var(--reader-dock-border, rgba(255, 255, 255, 0.1));
 }
 
@@ -10512,6 +10513,9 @@ body.theme-forest .btn-verse-action:hover {
     height: 100% !important;
     height: 100dvh !important;
     max-height: 100dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
     border-radius: 0 !important;
     border-top: none !important;
     border-left: none !important;
@@ -10528,10 +10532,16 @@ body.theme-forest .btn-verse-action:hover {
     position: sticky !important;
     top: 0 !important;
     z-index: 30 !important;
+    flex-shrink: 0 !important;
     padding-top: max(12px, env(safe-area-inset-top)) !important;
     padding-bottom: 10px !important;
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+  }
+
+  #bibleSearchSheet #bibleSearchQuickJumpArea,
+  #bibleSearchSheet #bibleSearchFilterBar {
+    flex-shrink: 0 !important;
   }
 
   #bibleSearchSheet .bible-search-body {
