@@ -1,7 +1,7 @@
 {
   "name": "bible-calvary",
   "version": "1.0.0",
-  "description": "샬롬 바이블 (Shalom Bible) - 성경통독, 말씀릴스, AI 묵상, 새찬송가 645장",
+  "description": "갈보리바이블 (Calvary Bible) - 성경통독, 말씀릴스, AI 묵상, 새찬송가 645장",
   "main": "local_server.js",
   "type": "module",
   "scripts": {

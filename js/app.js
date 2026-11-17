@@ -218,6 +218,13 @@ class ShalomBibleApp {
     if (!tabbar) return;
 
     window.addEventListener('scroll', () => {
+      // 🖐️ 스크롤 이동 중 및 직후 우발적인 구절 터치 선택 방지 플래그
+      this._isUserScrolling = true;
+      clearTimeout(this._scrollEndTimer);
+      this._scrollEndTimer = setTimeout(() => {
+        this._isUserScrolling = false;
+      }, 150);
+
       // 🌟 성경 말씀 스크롤 시 독서 설정 팝오버 스르륵 자동 닫기
       if (!this._suppressScrollClose) {
         this.closeBibleReaderSettingsPopover();
@@ -4025,12 +4032,13 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       const absX = Math.abs(deltaX);
       const absY = Math.abs(deltaY);
 
-      if (absX > 6 || absY > 6) {
+      if (absX > 4 || absY > 4) {
         touchHasMoved = true;
+        this._touchMovedFlag = true;
       }
 
       // 수직 스크롤이 확실한 경우 터치 제스처 즉시 잠금 해제하여 본문 스크롤 허용
-      if (!isHorizontalSwipe && absY > 12 && absY > absX) {
+      if (!isHorizontalSwipe && absY > 10 && absY > absX) {
         isVerticalScroll = true;
         return;
       }
@@ -4042,9 +4050,12 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     };
 
     const handleTouchEnd = (e) => {
-      if (touchHasMoved) {
+      if (touchHasMoved || this._touchMovedFlag) {
         this._gestureJustEnded = true;
-        setTimeout(() => { this._gestureJustEnded = false; }, 320);
+        setTimeout(() => {
+          this._gestureJustEnded = false;
+          this._touchMovedFlag = false;
+        }, 300);
       }
 
       if (e.changedTouches.length !== 1) return;
@@ -4563,8 +4574,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   // ==========================================
   onBibleVerseClick(book, chapter, verseNum, e) {
     if (e) e.stopPropagation();
-    // 제스처 스와이프 또는 스크롤 동작 직후의 우발적 탭은 무시
-    if (this._gestureJustEnded) return;
+    // 제스처 스와이프 또는 스크롤 동작 중/직후의 우발적 탭은 무시
+    if (this._gestureJustEnded || this._isUserScrolling || this._touchMovedFlag) return;
 
     if (!this.bibleFullDb || !this.bibleFullDb[book]) return;
     const bookData = this.bibleFullDb[book];

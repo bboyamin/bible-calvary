@@ -9004,14 +9004,17 @@ body.theme-forest .bible-reader-overlay,
   padding: 6px 8px;
   margin: 1px 0;
   border-radius: 8px;
+  background: transparent;
   transition: background 0.18s ease;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   box-sizing: border-box;
 }
 
-.bible-reader-verse:hover {
-  background: var(--theme-accent-soft, rgba(255, 255, 255, 0.05)) !important;
+/* 마우스 호버나 터치 이동 시 불필요한 음영 잔상 방지 (선택 전에는 순수 투명 유지) */
+.bible-reader-verse:hover,
+.bible-reader-verse:active {
+  background: transparent !important;
 }
 
 .bible-verse-num {
