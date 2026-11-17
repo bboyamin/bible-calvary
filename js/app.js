@@ -852,16 +852,26 @@ class ShalomBibleApp {
     const fallbackVerse = this.findVerifiedVerseForSituation(userSituation);
     this.activeTabMedVerse = fallbackVerse;
 
-    // AI가 실제 [추천성구]를 제시하기 전까지는 이전 성구나 임시 성구를 노출하지 않고 숨김
-    if (verifiedBox) {
-      verifiedBox.classList.add('hidden');
-      verifiedBox.innerHTML = '';
-    }
+    // 🌟 사용자의 기도제목 상황에 꼭 맞는 추천 성구를 시작 즉시 화면 상단에 아름답게 노출 (빈 상자 노출 원천 방지)
+    const renderVerifiedBox = (ref, text, tag = '기도 맞춤 성구') => {
+      if (!verifiedBox) return;
+      verifiedBox.classList.remove('hidden');
+      verifiedBox.innerHTML = `
+        <div class="bible-verified-header">
+          <span class="bible-verified-ref">${ref}</span>
+          <span class="bible-verified-tag">${tag}</span>
+        </div>
+        <div class="bible-verified-quote">“${text}”</div>
+      `;
+    };
+
+    renderVerifiedBox(fallbackVerse.ref, fallbackVerse.text, '기도 맞춤 성구');
 
     const prompt = `성도의 기도제목 및 마음 상태: ${userSituation}
 
-위 기도제목으로 아파하고 고민하는 성도에게 가장 깊은 위로와 소망, 회복을 주는 개신교 성경(66권 중) 핵심 구절 하나를 성령의 감동으로 선정하여 첫째 줄에 반드시 [추천성구] 책이름 장:절 형식으로 적고 작성하세요. (예: [추천성구] 시편 34:18 또는 [추천성구] 이사야 41:10)
-상투적인 도덕적 교훈 대신, 하나님의 따뜻한 품과 변함없는 사랑을 전하는 깊이 있는 묵상과 간절한 중보 기도를 작성해 주세요.
+[필수 작성 규칙]
+1. 반드시 첫 번째 줄에 [추천성구] 성경권명 장:절 (예: [추천성구] 빌립보서 4:6-7) 형식으로 한 줄만 적으십시오.
+2. 둘째 줄부터 [말씀 묵상]과 [함께 드리는 기도]를 작성하십시오.
 
 [추천성구] 성경책이름 장:절
 [말씀 묵상]
@@ -876,29 +886,16 @@ ${fallbackVerse.deepMeditation || fallbackVerse.meditation}
 [함께 드리는 기도]
 ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVerse.ref} 말씀의 약속을 의지하여 기도하오니 제 마음에 하늘의 평안과 선한 응답을 허락하여 주옵소서. 예수님의 이름으로 기도드립니다. 아멘.`}`;
 
+    let verseUpdatedByAi = false;
     const onRefDetected = async (aiRefStr) => {
-      if (verifiedBox) verifiedBox.classList.remove('hidden');
+      if (verseUpdatedByAi) return;
       if (!aiRefStr) return;
-      try {
-        const res = await fetch(`/api/exaone?ref=${encodeURIComponent(aiRefStr)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.found && data.text) {
-            this.activeTabMedVerse = { ref: data.ref, text: data.text };
-            if (verifiedBox) {
-              verifiedBox.classList.remove('hidden');
-              verifiedBox.innerHTML = `
-                <div class="bible-verified-header">
-                  <span class="bible-verified-ref">${data.ref}</span>
-                  <span class="bible-verified-tag">개역개정</span>
-                </div>
-                <div class="bible-verified-quote">“${data.text}”</div>
-              `;
-            }
-            return;
-          }
-        }
-      } catch (e) {}
+      const lookupResult = await this.lookupBibleVerse(aiRefStr);
+      if (lookupResult && lookupResult.found && lookupResult.text) {
+        verseUpdatedByAi = true;
+        this.activeTabMedVerse = { ref: lookupResult.ref, text: lookupResult.text };
+        renderVerifiedBox(lookupResult.ref, lookupResult.text, '개역개정');
+      }
     };
 
     setTimeout(() => {
@@ -910,16 +907,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     try {
       await this.streamExaoneToElement(prompt, resultContent, fallbackText, onRefDetected);
     } catch (err) {
-      if (verifiedBox && verifiedBox.classList.contains('hidden')) {
-        verifiedBox.classList.remove('hidden');
-        verifiedBox.innerHTML = `
-          <div class="bible-verified-header">
-            <span class="bible-verified-ref">${fallbackVerse.ref}</span>
-            <span class="bible-verified-tag">기도 맞춤 성구</span>
-          </div>
-          <div class="bible-verified-quote">“${fallbackVerse.text}”</div>
-        `;
-      }
+      renderVerifiedBox(fallbackVerse.ref, fallbackVerse.text, '기도 맞춤 성구');
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -2049,6 +2037,119 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     const candidates = targetTheme ? pool.filter(v => v.theme === targetTheme) : pool;
     return candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
+  }
+
+  // 🌟 AI 응답 텍스트 또는 프롬프트에서 성경 66권 인용 구절 정밀 추출기 (헤더 미출력 및 본문 인용까지 100% 감지)
+  extractBibleRefFromText(text) {
+    if (!text || typeof text !== 'string') return null;
+    // 1. [추천성구], [추천말씀], [성경구절] 등의 첫 줄 또는 헤더 패턴 감지
+    const headerMatch = text.match(/(?:^|\n)\s*[*_#]*\s*\[?\s*(?:추천\s*(?:성구|말씀|성경|구절)|성경\s*말씀|묵상\s*말씀)\s*\]?\s*[*_#]*\s*[:：\-]?\s*([^\n\r]+)/i);
+    if (headerMatch) {
+      const raw = headerMatch[1].replace(/[\[\]"“”'*_#]/g, '').trim();
+      if (raw) return raw;
+    }
+    // 2. 본문 전체에서 성경 66권 인용 구절 패턴 감지 (예: "(빌립보서 4:6-7)", "여호수아 1:9", "이사야 41:10", "시편 23편 1절")
+    const booksPattern = '창세기|출애굽기|레위기|민수기|신명기|여호수아|사사기|룻기|사무엘상|사무엘하|열왕기상|열왕기하|역대상|역대하|에스라|느헤미야|에스더|욥기|시편|잠언|전도서|아가|이사야|예레미야|예레미야애가|에스겔|다니엘|호세아|요엘|아모스|오바댜|요나|미가|나훔|하박국|스바냐|학개|스가랴|말라기|마태복음|마가복음|누가복음|요한복음|사도행전|로마서|고린도전서|고린도후서|갈라디아서|에베소서|빌립보서|골로새서|데살로니가전서|데살로니가후서|디모데전서|디모데후서|디도서|빌레몬서|히브리서|야고보서|베드로전서|베드로후서|요한일서|요한이서|요한삼서|유다서|요한계시록';
+    const rx = new RegExp('(' + booksPattern + ')\\s*(\\d+)\\s*(?:장|편|:)\\s*(\\d+)\\s*절?(?:\\s*[-~]\\s*(\\d+)\\s*절?)?', 'i');
+    const m = text.match(rx);
+    if (m) {
+      return m[0].trim();
+    }
+    return null;
+  }
+
+  // 📖 성경 66권(31,102절) 구절 본문 정밀 조회 (클라이언트 메모리 DB 우선 -> 서버 API 보조)
+  async lookupBibleVerse(rawRef) {
+    if (!rawRef || typeof rawRef !== 'string') return { found: false };
+    const cleaned = rawRef.replace(/[\[\]"“”'*_#]/g, '').trim();
+
+    // 1. 클라이언트 메모리의 개역개정 66권 DB 조회
+    if (this.bibleFullDb) {
+      const localResult = this.lookupBibleVerseFromDb(cleaned, this.bibleFullDb);
+      if (localResult && localResult.found) return localResult;
+    }
+
+    // 2. 서버 API 엔드포인트(/api/exaone?ref=...)로 정밀 조회
+    try {
+      const res = await fetch(`/api/exaone?ref=${encodeURIComponent(cleaned)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.found && data.text) return data;
+      }
+    } catch (e) {}
+
+    // 3. 만약 DB가 아직 로드되지 않았다면 로드 후 재조회
+    try {
+      const db = await this.loadBibleFullDb();
+      if (db) {
+        const localResult = this.lookupBibleVerseFromDb(cleaned, db);
+        if (localResult && localResult.found) return localResult;
+      }
+    } catch (e) {}
+
+    return { found: false };
+  }
+
+  lookupBibleVerseFromDb(rawRef, db) {
+    if (!rawRef || !db) return { found: false };
+    const books = db.books || db;
+    let cleaned = rawRef.replace(/\[추천성구\]/g, '').replace(/[()"'“”‘’*_#]/g, '').trim();
+    cleaned = cleaned.replace(/(\d+)\s*(?:장|편)\s*(\d+)\s*절?(?:\s*[-~]\s*(\d+)\s*절?)?/, '$1:$2-$3').replace(/-\s*$/, '');
+
+    if (db.curated && db.curated[cleaned]) {
+      return { found: true, ref: cleaned, text: db.curated[cleaned] };
+    }
+
+    const m = cleaned.match(/^(.+?)\s*(\d+)\s*:\s*(\d+)(?:\s*[-~]\s*(\d+))?/);
+    if (!m) return { found: false };
+
+    let bookName = m[1].trim().replace(/\s+/g, '');
+    const BOOK_ALIASES = {
+      '창': '창세기', '출': '출애굽기', '레': '레위기', '민': '민수기', '신': '신명기',
+      '수': '여호수아', '삿': '사사기', '룻': '룻기', '삼상': '사무엘상', '삼하': '사무엘하',
+      '왕상': '열왕기상', '왕하': '열왕기하', '대상': '역대상', '대하': '역대하',
+      '스': '에스라', '느': '느헤미야', '에': '에스더', '욥': '욥기', '시': '시편', '시편편': '시편',
+      '잠': '잠언', '전': '전도서', '아': '아가', '아가서': '아가', '사': '이사야',
+      '렘': '예레미야', '애': '예레미야애가', '예레미야 애가': '예레미야애가', '겔': '에스겔',
+      '단': '다니엘', '호': '호세아', '욜': '요엘', '암': '아모스', '옵': '오바댜',
+      '욘': '요나', '미': '미가', '나': '나훔', '합': '하박국', '습': '스바냐',
+      '학': '학개', '슥': '스가랴', '말': '말라기',
+      '마': '마태복음', '막': '마가복음', '눅': '누가복음', '요': '요한복음', '행': '사도행전',
+      '롬': '로마서', '고전': '고린도전서', '고후': '고린도후서', '갈': '갈라디아서',
+      '엡': '에베소서', '빌': '빌립보서', '골': '골로새서', '살전': '데살로니가전서',
+      '살후': '데살로니가후서', '딤전': '디모데전서', '딤후': '디모데후서', '딛': '디도서',
+      '몬': '빌레몬서', '히': '히브리서', '약': '야고보서', '벧전': '베드로전서',
+      '벧후': '베드로후서', '요일': '요한일서', '요이': '요한이서', '요한2서': '요한이서',
+      '요삼': '요한삼서', '요한3서': '요한삼서', '유': '유다서', '계': '요한계시록'
+    };
+    bookName = BOOK_ALIASES[bookName] || bookName;
+    const chapterNum = parseInt(m[2], 10);
+    const startVerse = parseInt(m[3], 10);
+    const endVerse = m[4] ? Math.min(parseInt(m[4], 10), startVerse + 4) : startVerse;
+
+    const canonicalRef = endVerse > startVerse
+      ? `${bookName} ${chapterNum}:${startVerse}-${endVerse}`
+      : `${bookName} ${chapterNum}:${startVerse}`;
+
+    if (db.curated && db.curated[canonicalRef]) {
+      return { found: true, ref: canonicalRef, text: db.curated[canonicalRef] };
+    }
+
+    const bookChapters = books && books[bookName];
+    if (!bookChapters || !bookChapters[chapterNum - 1]) {
+      return { found: false };
+    }
+
+    const chVerses = bookChapters[chapterNum - 1];
+    const collected = [];
+    for (let v = startVerse; v <= endVerse; v++) {
+      if (chVerses[v - 1]) {
+        collected.push(chVerses[v - 1].trim());
+      }
+    }
+
+    if (collected.length === 0) return { found: false };
+    return { found: true, ref: canonicalRef, text: collected.join(' ') };
   }
 
   stepBibleReel(dir) {
@@ -5979,28 +6080,21 @@ ${fallbackVerse.deepMeditation || fallbackVerse.meditation}
 ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVerse.ref} 말씀의 약속을 의지하여 기도하오니 제 마음에 하늘의 평안과 선한 응답을 허락하여 주옵소서. 예수님의 이름으로 기도드립니다. 아멘.`}`;
 
       onRefDetected = async (aiRefStr) => {
-        if (verifiedBox) verifiedBox.classList.remove('hidden');
         if (!aiRefStr) return;
-        try {
-          const res = await fetch(`/api/exaone?ref=${encodeURIComponent(aiRefStr)}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data && data.found && data.text) {
-              this.activeCustomVerse = { ref: data.ref, text: data.text };
-              if (verifiedBox) {
-                verifiedBox.classList.remove('hidden');
-                verifiedBox.innerHTML = `
-                  <div class="bible-verified-header">
-                    <span class="bible-verified-ref">${data.ref}</span>
-                    <span class="bible-verified-tag">개역개정</span>
-                  </div>
-                  <div class="bible-verified-quote">“${data.text}”</div>
-                `;
-              }
-              return;
-            }
+        const lookupResult = await this.lookupBibleVerse(aiRefStr);
+        if (lookupResult && lookupResult.found && lookupResult.text) {
+          this.activeCustomVerse = { ref: lookupResult.ref, text: lookupResult.text };
+          if (verifiedBox) {
+            verifiedBox.classList.remove('hidden');
+            verifiedBox.innerHTML = `
+              <div class="bible-verified-header">
+                <span class="bible-verified-ref">${lookupResult.ref}</span>
+                <span class="bible-verified-tag">개역개정</span>
+              </div>
+              <div class="bible-verified-quote">“${lookupResult.text}”</div>
+            `;
           }
-        } catch (e) {}
+        }
       };
     }
 
@@ -6163,7 +6257,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
           messages: [
             {
               role: 'system',
-              content: '당신은 상처 입고 지친 성도들의 아픔을 깊이 공감하며 하나님의 한없는 긍휼과 사랑으로 위로하는 영성 깊은 목회자이자 영적 멘토입니다. 형식적이거나 기계적인 문구를 배제하고, 성경 말씀의 본질적인 복음과 은혜를 길어 올려 영혼을 포근히 감싸 안는 감동적인 묵상과 눈물의 중보 기도문을 작성합니다.'
+              content: '당신은 상처 입고 지친 성도들의 아픔을 깊이 공감하며 하나님의 한없는 긍휼과 사랑으로 위로하는 영성 깊은 목회자이자 영적 멘토입니다.\n반드시 다음 규칙을 엄격히 지켜 작성하십시오:\n1. 첫 번째 줄: 반드시 [추천성구] 성경권명 장:절 (예: [추천성구] 빌립보서 4:6-7) 형식으로 한 줄만 단독 작성하십시오.\n2. 두 번째 줄부터: [말씀 묵상]과 [함께 드리는 기도]를 따뜻한 위로와 눈물의 기도로 작성하십시오.'
             },
             {
               role: 'user',
@@ -6217,11 +6311,11 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
                 cleaned = cleaned.replace(/\*\*/g, '').replace(/^#+\s*/gm, '').trimStart();
 
                 // 첫 줄 [추천성구] 감지 및 성경 66권 원문 DB 조회 트리거 (다양한 AI 표기 유연하게 인식)
-                const refMatch = cleaned.match(/(?:^|\n)\s*\[?\s*추천\s*(?:성구|말씀|구절)\s*\]?\s*[:：\-]?\s*([^\n]+)\n/i);
+                const refMatch = cleaned.match(/(?:^|\n)\s*[*_#]*\s*\[?\s*(?:추천\s*(?:성구|말씀|성경|구절)|성경\s*말씀|묵상\s*말씀)\s*\]?\s*[*_#]*\s*[:：\-]?\s*([^\n\r]+)(?:\n|$)/i);
                 if (refMatch) {
                   if (!refResolved && typeof onRefDetected === 'function') {
                     refResolved = true;
-                    const rawRef = refMatch[1].replace(/[\[\]"“”'']/g, '').trim();
+                    const rawRef = refMatch[1].replace(/[\[\]"“”'*_#]/g, '').trim();
                     onRefDetected(rawRef);
                   }
                   cleaned = (cleaned.slice(0, refMatch.index) + '\n' + cleaned.slice(refMatch.index + refMatch[0].length)).trimStart();
@@ -6258,7 +6352,11 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
       if (!refResolved && typeof onRefDetected === 'function') {
         refResolved = true;
-        onRefDetected('');
+        // 스트리밍이 완료되었으나 첫 줄 헤더로 감지되지 않은 경우 전체 답변 텍스트에서 인용 구절 탐색
+        const secondaryRef = this.extractBibleRefFromText(answerText);
+        if (secondaryRef) {
+          onRefDetected(secondaryRef);
+        }
       }
 
       if (!started || !answerText.trim()) {
@@ -6269,7 +6367,10 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       if (err.name === 'AbortError') return;
       if (!refResolved && typeof onRefDetected === 'function') {
         refResolved = true;
-        onRefDetected('');
+        const secondaryRef = this.extractBibleRefFromText(answerText);
+        if (secondaryRef) {
+          onRefDetected(secondaryRef);
+        }
       }
       await this.streamTextSmoothly(fallbackText, targetEl, controller.signal);
     } finally {

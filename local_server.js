@@ -70,8 +70,8 @@ const BOOK_ALIASES = {
 function lookupBibleVerse(rawRef) {
   if (!rawRef || typeof rawRef !== 'string') return { found: false };
   const db = getBibleFullDb();
-  let cleaned = rawRef.replace(/\[추천성구\]/g, '').replace(/[()"'“”‘’]/g, '').trim();
-  cleaned = cleaned.replace(/(\d+)\s*(?:장|편)\s*(\d+)(?:\s*[-~]\s*(\d+))?\s*절?/, '$1:$2-$3').replace(/-\s*$/, '');
+  let cleaned = rawRef.replace(/\[추천성구\]/g, '').replace(/[()"'“”‘’*_#]/g, '').trim();
+  cleaned = cleaned.replace(/(\d+)\s*(?:장|편)\s*(\d+)\s*절?(?:\s*[-~]\s*(\d+)\s*절?)?/, '$1:$2-$3').replace(/-\s*$/, '');
 
   if (db.curated && db.curated[cleaned]) {
     return { found: true, ref: cleaned, text: db.curated[cleaned] };
