@@ -181,8 +181,10 @@ class ShalomBibleApp {
     this.updateBibleReaderSavedBadge();
     this.updateHymnSavedHeaderCount();
 
-    // 성경통독 뷰어 초기화 및 표시 (기본 창세기 1장 1절)
-    await this.openBibleReader(this.bibleReaderCurrentBook || '창세기', this.bibleReaderCurrentChapter || 1, 1);
+    // 성경통독 뷰어 초기화 및 표시 (기본 창세기 1장 상단부터 표시, 특정 구절 고정 선택 없음)
+    this.clearVerseSelection();
+    await this.openBibleReader(this.bibleReaderCurrentBook || '창세기', this.bibleReaderCurrentChapter || 1);
+    this.clearVerseSelection();
 
     // 활성 탭 상태 명시 (상단 헤더 우측 액션 버튼 가시성 제어)
     document.body.setAttribute('data-active-tab', 'bible');

@@ -11475,12 +11475,15 @@ body.theme-midnight .hymn-num-badge {
 
 .hymn-title {
   font-family: 'Gowun Batang', serif;
-  font-size: 15.5px;
+  font-size: 15px;
   font-weight: 700;
   color: #13262C;
-  white-space: nowrap;
+  line-height: 1.35;
+  word-break: keep-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 body.theme-midnight .hymn-title {
@@ -11657,20 +11660,24 @@ body.theme-midnight .hymn-sheet-num-badge {
 
 .hymn-sheet-title-wrap {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   min-width: 0;
+  flex: 1;
 }
 
 .hymn-sheet-title {
   font-family: 'Gowun Batang', serif;
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 800;
   color: #10323B;
   margin: 0;
-  white-space: nowrap;
+  line-height: 1.3;
+  word-break: keep-all;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 body.theme-midnight .hymn-sheet-title {
@@ -11678,9 +11685,7 @@ body.theme-midnight .hymn-sheet-title {
 }
 
 .hymn-sheet-theme {
-  font-size: 11.5px;
-  color: #7E939A;
-  flex-shrink: 0;
+  display: none !important;
 }
 
 body.theme-midnight .hymn-sheet-theme {
@@ -12762,30 +12767,57 @@ body.theme-midnight .tab-med-content {
   color: #E2E8F0;
 }
 
-/* 하단 액션 버튼 그룹 */
+/* 하단 액션 버튼 그룹 (어떤 기기에서도 폰트 줄내림 없이 정갈하게 유지) */
 .tab-med-result-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid rgba(214, 165, 124, 0.18);
+  flex-wrap: nowrap;
 }
 
 .btn-tab-med-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
   height: 38px;
-  padding: 0 16px;
+  padding: 0 13px;
   border-radius: 999px;
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   -webkit-tap-highlight-color: transparent;
+}
+
+.btn-tab-med-action span {
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+@media (max-width: 380px) {
+  .tab-med-result-actions {
+    gap: 5px;
+  }
+  .btn-tab-med-action {
+    padding: 0 9px;
+    font-size: 12px;
+    gap: 4px;
+    height: 36px;
+  }
+  .btn-tab-med-action span {
+    font-size: 12px;
+  }
+  .btn-tab-med-action svg {
+    width: 13px;
+    height: 13px;
+  }
 }
 
 .btn-tab-med-action:active {
