@@ -59,19 +59,19 @@ class ShalomBibleApp {
       activeFreq: 261.63
     };
     this.pitchNotes = [
-      { name: '도', eng: 'C', freq: 261.63, isBlack: false },
-      { name: '도#', eng: 'C#', freq: 277.18, isBlack: true },
-      { name: '레', eng: 'D', freq: 293.66, isBlack: false },
-      { name: '레#', eng: 'D#', freq: 311.13, isBlack: true },
-      { name: '미', eng: 'E', freq: 329.63, isBlack: false },
-      { name: '파', eng: 'F', freq: 349.23, isBlack: false },
-      { name: '파#', eng: 'F#', freq: 369.99, isBlack: true },
-      { name: '솔', eng: 'G', freq: 392.00, isBlack: false },
-      { name: '솔#', eng: 'G#', freq: 415.30, isBlack: true },
-      { name: '라', eng: 'A', freq: 440.00, isBlack: false },
-      { name: '라#', eng: 'A#', freq: 466.16, isBlack: true },
-      { name: '시', eng: 'B', freq: 493.88, isBlack: false },
-      { name: '도', eng: 'C', freq: 523.25, isBlack: false }
+      { name: '도', ko: '도', eng: 'C', freq: 261.63, isBlack: false },
+      { name: '도#', ko: '도#', eng: 'C#', freq: 277.18, isBlack: true },
+      { name: '레', ko: '레', eng: 'D', freq: 293.66, isBlack: false },
+      { name: '레#', ko: '레#', eng: 'D#', freq: 311.13, isBlack: true },
+      { name: '미', ko: '미', eng: 'E', freq: 329.63, isBlack: false },
+      { name: '파', ko: '파', eng: 'F', freq: 349.23, isBlack: false },
+      { name: '파#', ko: '파#', eng: 'F#', freq: 369.99, isBlack: true },
+      { name: '솔', ko: '솔', eng: 'G', freq: 392.00, isBlack: false },
+      { name: '솔#', ko: '솔#', eng: 'G#', freq: 415.30, isBlack: true },
+      { name: '라', ko: '라', eng: 'A', freq: 440.00, isBlack: false },
+      { name: '라#', ko: '라#', eng: 'A#', freq: 466.16, isBlack: true },
+      { name: '시', ko: '시', eng: 'B', freq: 493.88, isBlack: false },
+      { name: '도', ko: '도', eng: 'C', freq: 523.25, isBlack: false }
     ];
 
     // ----------------------------------------------------
@@ -1358,6 +1358,10 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     return this.unlockMobileAudio();
   }
 
+  resetAllPracticeHelpers() {
+    this.stopCurrentPitchVoice(0.05);
+  }
+
   openPitchPipeModal() {
     this.resetAllPracticeHelpers();
     const ctx = this.unlockMobileAudio();
@@ -1367,11 +1371,13 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     this.openModal('modalPitchPipe');
     this.updatePitchOctaveLabels();
     this.updatePitchDisplay(0, 4);
+    this.triggerHapticFeedback('light');
   }
 
   closePitchPipeModal() {
     this.stopCurrentPitchVoice(0.1);
     this.closeModal('modalPitchPipe');
+    this.triggerHapticFeedback('light');
   }
 
   setPitchTimbre(timbre) {
@@ -1439,7 +1445,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const elEng = document.getElementById('pitchNoteEnglish');
     const elFreq = document.getElementById('pitchFreqValue');
 
-    let koText = customKo || note.ko;
+    let koText = customKo || note.ko || note.name;
     if (!customKo) {
       if (noteIndex === 0 && octave === 4) koText = '가온 도';
       else if (noteIndex === 0 && octave === 3) koText = '낮은 도';
