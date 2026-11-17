@@ -1509,7 +1509,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         btnLabel = '말씀카드 둘러보기';
         btnAction = "app.openBibleReelsModal('ALL')";
       } else if (filter === 'hymn') {
-        emptyMsg = '보관된 찬송가가 없습니다.<br>새찬송가 목록이나 악보에서 <strong>북마크 아이콘</strong>을 눌러보세요.';
+        emptyMsg = '보관된 찬송가가 없습니다.<br>새찬송가 목록이나 악보에서 북마크 아이콘을 눌러보세요.';
         btnLabel = '새찬송가 보러 가기';
         btnAction = "app.switchTab('hymn')";
       } else {
@@ -1519,10 +1519,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }
 
       listEl.innerHTML = `
-        <div style="padding: 55px 20px; text-align: center; color: var(--text-muted);">
-          <div style="font-size: 38px; margin-bottom: 12px;">🔖</div>
-          <p style="font-size: 15.5px; font-weight: 800; color: var(--text-primary, #10323B); margin-bottom: 6px;">보관된 항목이 없습니다</p>
-          <p style="font-size: 13px; line-height: 1.6; color: var(--text-secondary, #5C7076); margin-bottom: 18px;">${emptyMsg}</p>
+        <div class="saved-empty-state">
+          <div class="saved-empty-icon-wrap">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <p class="saved-empty-title">보관된 항목이 없습니다</p>
+          <p class="saved-empty-desc">${emptyMsg}</p>
           <button type="button" class="btn-theme-select active" style="margin: 0 auto; padding: 8px 18px; font-size: 13px; border-radius: 9999px; cursor: pointer;" onclick="${btnAction}">
             <span>${btnLabel}</span>
           </button>
@@ -1538,17 +1542,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     let html = '';
 
-    // 1) 📖 성경말씀 카드 렌더러
+    // 1) 성경말씀 카드 렌더러
     const renderVerseCards = () => {
       return savedVerses.map(ref => {
         const parsed = this.parseBibleReference(ref);
         let text = '';
         let displayRef = ref;
-        let bookName = '성경';
-        let unit = '장';
         if (parsed) {
-          bookName = parsed.book;
-          unit = this.getBibleChapterUnit(parsed.book);
+          const unit = this.getBibleChapterUnit(parsed.book);
           displayRef = `${parsed.book} ${parsed.chapter}${unit} ${parsed.start}절`;
           if (this.bibleFullDb && this.bibleFullDb[parsed.book] && this.bibleFullDb[parsed.book][parsed.chapter - 1]) {
             text = this.bibleFullDb[parsed.book][parsed.chapter - 1][parsed.start - 1] || '';
@@ -1566,9 +1567,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         return `
           <div class="saved-card-item" onclick="app.openBibleReaderFromSaved('${b}', ${ch}, ${vs})">
             <div class="saved-card-top">
-              <div class="saved-tag-group">
-                <span class="saved-type-pill type-verse">📖 말씀</span>
-                <span class="saved-card-title">${displayRef}</span>
+              <div class="saved-card-title-group">
+                <span class="saved-card-ref">${displayRef}</span>
               </div>
               <button type="button" class="btn-saved-delete" onclick="event.stopPropagation(); app.removeVerseBookmark('${safeRef}')" title="보관 해제" aria-label="보관 해제">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
@@ -1576,10 +1576,10 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
             </div>
             <div class="saved-card-content">${text ? `"${text}"` : '성경 본문으로 이동하여 읽기'}</div>
             <div class="saved-card-footer">
-              <span class="saved-card-meta">${bookName} ${ch}${unit}</span>
+              <span class="saved-card-meta">개역개정</span>
               <span class="saved-card-action-hint">
                 본문 읽기
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </span>
             </div>
           </div>
@@ -1587,7 +1587,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }).join('');
     };
 
-    // 2) ✨ 말씀카드 렌더러
+    // 2) 말씀카드 렌더러
     const renderCardCards = () => {
       const pool = window.BIBLE_REELS_DATA || [];
       return savedCards.map(ref => {
@@ -1596,21 +1596,21 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         return `
           <div class="saved-card-item" onclick="app.openBibleReelByRef('${safeRef}')">
             <div class="saved-card-top">
-              <div class="saved-tag-group">
-                <span class="saved-type-pill type-card">✨ 카드</span>
-                <span class="saved-card-title">${item.themeLabel || '은혜'} · ${item.ref}</span>
+              <div class="saved-card-title-group">
+                <span class="saved-theme-tag">${item.themeLabel || '은혜'}</span>
+                <span class="saved-card-ref">${item.ref}</span>
               </div>
               <button type="button" class="btn-saved-delete" onclick="event.stopPropagation(); app.removeCardBookmark('${safeRef}')" title="보관 해제" aria-label="보관 해제">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>
             </div>
             <div class="saved-card-content">"${item.text}"</div>
-            ${item.meditation ? `<div class="saved-card-meditation">💭 ${item.meditation}</div>` : ''}
+            ${item.meditation ? `<div class="saved-card-meditation">${item.meditation}</div>` : ''}
             <div class="saved-card-footer">
-              <span class="saved-card-meta">${item.author || '개역개정'}</span>
+              <span class="saved-card-meta">말씀카드</span>
               <span class="saved-card-action-hint">
                 카드 묵상
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </span>
             </div>
           </div>
@@ -1618,7 +1618,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }).join('');
     };
 
-    // 3) 🎵 찬송가 렌더러
+    // 3) 찬송가 렌더러
     const renderHymnCards = () => {
       return savedHymns.map(num => {
         const h = Array.isArray(this.hymnsData) ? this.hymnsData.find(item => item.num === num) : null;
@@ -1627,19 +1627,19 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         return `
           <div class="saved-card-item" onclick="app.openHymnPlayer(${num})">
             <div class="saved-card-top">
-              <div class="saved-tag-group">
-                <span class="saved-type-pill type-hymn">🎵 찬송가</span>
-                <span class="saved-card-title">새찬송가 ${num}장 · ${title}</span>
+              <div class="saved-card-title-group">
+                <span class="saved-hymn-num-tag">${num}장</span>
+                <span class="saved-card-ref">${title}</span>
               </div>
               <button type="button" class="btn-saved-delete" onclick="event.stopPropagation(); app.toggleHymnSave(${num})" title="보관 해제" aria-label="보관 해제">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>
             </div>
-            <div class="saved-card-footer" style="margin-top: 3px;">
+            <div class="saved-card-footer" style="margin-top: 2px;">
               <span class="saved-card-meta">${cat}</span>
               <span class="saved-card-action-hint">
                 악보 보기
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </span>
             </div>
           </div>
@@ -1649,15 +1649,15 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     if (filter === 'all') {
       if (verseCount > 0) {
-        html += `<div class="saved-section-divider">📖 성경말씀 (${verseCount})</div>`;
+        html += `<div class="saved-section-header"><span class="saved-section-title">성경말씀</span><span class="saved-section-count">${verseCount}</span></div>`;
         html += renderVerseCards();
       }
       if (cardCount > 0) {
-        html += `<div class="saved-section-divider">✨ 말씀카드 (${cardCount})</div>`;
+        html += `<div class="saved-section-header"><span class="saved-section-title">말씀카드</span><span class="saved-section-count">${cardCount}</span></div>`;
         html += renderCardCards();
       }
       if (hymnCount > 0) {
-        html += `<div class="saved-section-divider">🎵 새찬송가 (${hymnCount})</div>`;
+        html += `<div class="saved-section-header"><span class="saved-section-title">새찬송가</span><span class="saved-section-count">${hymnCount}</span></div>`;
         html += renderHymnCards();
       }
     } else if (filter === 'verse') {

@@ -12080,6 +12080,61 @@ body.theme-midnight .saved-card-item:active {
   justify-content: space-between;
 }
 
+.saved-card-title-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.saved-card-ref {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-primary, #10323B);
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.theme-midnight .saved-card-ref {
+  color: #F8FAFC;
+}
+
+.saved-theme-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(16, 50, 59, 0.06);
+  color: #5C7076;
+  flex-shrink: 0;
+}
+
+body.theme-midnight .saved-theme-tag {
+  background: rgba(255, 255, 255, 0.08);
+  color: #94A3B8;
+}
+
+.saved-hymn-num-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(214, 165, 124, 0.18);
+  color: #B37D54;
+  flex-shrink: 0;
+}
+
+body.theme-midnight .saved-hymn-num-tag {
+  background: rgba(245, 158, 11, 0.2);
+  color: #F59E0B;
+}
+
 .saved-tag-group {
   display: flex;
   align-items: center;
@@ -12185,9 +12240,10 @@ body.theme-midnight .saved-card-content {
   font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-secondary, #5C7076);
-  padding: 7px 11px;
-  background: rgba(214, 165, 124, 0.08);
-  border-radius: 8px;
+  padding: 6px 10px;
+  background: rgba(16, 50, 59, 0.03);
+  border-left: 2.5px solid #D6A57C;
+  border-radius: 4px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -12196,6 +12252,7 @@ body.theme-midnight .saved-card-content {
 
 body.theme-midnight .saved-card-meditation {
   background: rgba(255, 255, 255, 0.04);
+  border-left-color: #F59E0B;
   color: #94A3B8;
 }
 
@@ -12224,29 +12281,87 @@ body.theme-midnight .saved-card-action-hint {
   color: #F59E0B;
 }
 
-.saved-section-divider {
+/* 깔끔하고 절제된 섹션 헤더 (이모지 없음) */
+.saved-section-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 12px 0 4px 0;
-  font-size: 12px;
+  gap: 6px;
+  margin: 16px 0 6px 0;
+  padding: 0 2px;
+}
+
+.saved-section-header:first-child {
+  margin-top: 2px;
+}
+
+.saved-section-title {
+  font-size: 13.5px;
   font-weight: 800;
-  color: #7E939A;
+  color: var(--text-primary, #10323B);
+  letter-spacing: -0.2px;
 }
 
-.saved-section-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: rgba(16, 50, 59, 0.08);
+.saved-section-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #B37D54;
+  background: rgba(214, 165, 124, 0.15);
+  padding: 1.5px 7px;
+  border-radius: 9999px;
+  line-height: 1.3;
 }
 
-body.theme-midnight .saved-section-divider {
+body.theme-midnight .saved-section-title {
+  color: #F8FAFC;
+}
+
+body.theme-midnight .saved-section-count {
+  color: #F59E0B;
+  background: rgba(245, 158, 11, 0.18);
+}
+
+.saved-empty-state {
+  padding: 55px 20px;
+  text-align: center;
+}
+
+.saved-empty-icon-wrap {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px auto;
+  border-radius: 50%;
+  background: rgba(214, 165, 124, 0.12);
+  color: #B37D54;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.theme-midnight .saved-empty-icon-wrap {
+  background: rgba(245, 158, 11, 0.15);
+  color: #F59E0B;
+}
+
+.saved-empty-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--text-primary, #10323B);
+  margin-bottom: 6px;
+}
+
+body.theme-midnight .saved-empty-title {
+  color: #F8FAFC;
+}
+
+.saved-empty-desc {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary, #5C7076);
+  margin-bottom: 18px;
+}
+
+body.theme-midnight .saved-empty-desc {
   color: #94A3B8;
-}
-
-body.theme-midnight .saved-section-divider::after {
-  background: rgba(255, 255, 255, 0.08);
 }
 
 
