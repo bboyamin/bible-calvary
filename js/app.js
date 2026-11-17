@@ -747,46 +747,126 @@ class ShalomBibleApp {
             <span class="hymn-meta">${h.cat || '찬송'}</span>
           </div>
         </div>
-        <button type="button" class="btn-hymn-play-action" title="악보·반주 듣기">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+        <button type="button" class="btn-hymn-play-action" title="악보 보기">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
           </svg>
-          <span>악보·반주</span>
+          <span>악보 보기</span>
         </button>
       </div>
     `).join('');
   }
 
   openHymnPlayer(hymnNum) {
+    if (!Array.isArray(this.hymnsData)) return;
     const hymn = this.hymnsData.find(h => h.num === hymnNum);
     if (!hymn) return;
+
+    this.currentHymnNum = hymnNum;
 
     const modal = document.getElementById('modalHymnPlayer');
     const numEl = document.getElementById('playerHymnNum');
     const titleEl = document.getElementById('playerHymnTitle');
     const themeEl = document.getElementById('playerHymnTheme');
-    const iframe = document.getElementById('hymnYoutubeIframe');
-    const linkDirect = document.getElementById('linkHymnYoutubeDirect');
+    const curNumEl = document.getElementById('playerHymnCurNum');
+    const sheetImg = document.getElementById('hymnSheetImg');
+    const sheetBody = document.getElementById('hymnSheetBody');
 
     if (numEl) numEl.textContent = `새찬송가 ${hymn.num}장`;
     if (titleEl) titleEl.textContent = hymn.title;
-    if (themeEl) themeEl.textContent = `분류: ${hymn.cat || '찬송'}`;
+    if (themeEl) themeEl.textContent = hymn.cat || '찬송';
+    if (curNumEl) curNumEl.textContent = hymn.num;
 
-    const searchQuery = `새찬송가 ${hymn.num}장 ${hymn.title} 악보 반주`;
-    const embedUrl = `https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(searchQuery)}&autoplay=1`;
-    const directUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
+    const pad = String(hymn.num).padStart(3, '0');
+    if (sheetImg) {
+      sheetImg.src = `assets/hymns/${pad}.jpg`;
+      sheetImg.alt = `새찬송가 ${hymn.num}장 ${hymn.title} 악보`;
+      sheetImg.classList.remove('is-zoomed');
+    }
+    this.isHymnZoomed = false;
+    this.updateHymnZoomIcon();
 
-    if (iframe) iframe.src = embedUrl;
-    if (linkDirect) linkDirect.href = directUrl;
+    if (sheetBody) {
+      sheetBody.scrollTop = 0;
+      sheetBody.scrollLeft = 0;
+    }
+
+    if (!this._hymnSwipeInit && sheetBody) {
+      this._hymnSwipeInit = true;
+      let startX = 0;
+      let startY = 0;
+      sheetBody.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 1) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      sheetBody.addEventListener('touchend', (e) => {
+        if (this.isHymnZoomed) return;
+        if (e.changedTouches && e.changedTouches.length === 1) {
+          const diffX = e.changedTouches[0].clientX - startX;
+          const diffY = e.changedTouches[0].clientY - startY;
+          if (Math.abs(diffX) > 55 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
+            if (diffX < 0) {
+              this.navHymn(1);
+            } else {
+              this.navHymn(-1);
+            }
+          }
+        }
+      }, { passive: true });
+    }
 
     if (modal) modal.classList.remove('hidden');
   }
 
+  navHymn(delta) {
+    if (!this.currentHymnNum) this.currentHymnNum = 1;
+    let nextNum = this.currentHymnNum + delta;
+    if (nextNum < 1) nextNum = 645;
+    if (nextNum > 645) nextNum = 1;
+    this.triggerHapticFeedback('light');
+    this.openHymnPlayer(nextNum);
+  }
+
+  toggleHymnSheetZoom() {
+    this.isHymnZoomed = !this.isHymnZoomed;
+    const sheetImg = document.getElementById('hymnSheetImg');
+    if (sheetImg) {
+      sheetImg.classList.toggle('is-zoomed', this.isHymnZoomed);
+    }
+    this.updateHymnZoomIcon();
+    this.triggerHapticFeedback('light');
+  }
+
+  updateHymnZoomIcon() {
+    const icon = document.getElementById('iconHymnZoom');
+    if (!icon) return;
+    if (this.isHymnZoomed) {
+      icon.innerHTML = `
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        <line x1="8" y1="11" x2="14" y2="11"></line>
+      `;
+    } else {
+      icon.innerHTML = `
+        <circle cx="11" cy="11" r="8"></circle>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        <line x1="11" y1="8" x2="11" y2="14"></line>
+        <line x1="8" y1="11" x2="14" y2="11"></line>
+      `;
+    }
+  }
+
   closeHymnPlayer() {
-    const iframe = document.getElementById('hymnYoutubeIframe');
-    if (iframe) iframe.src = '';
     const modal = document.getElementById('modalHymnPlayer');
     if (modal) modal.classList.add('hidden');
+    this.isHymnZoomed = false;
+    const sheetImg = document.getElementById('hymnSheetImg');
+    if (sheetImg) sheetImg.classList.remove('is-zoomed');
+    this.updateHymnZoomIcon();
   }
 
   // ----------------------------------------------------
