@@ -103,8 +103,8 @@
         obs.observe(document.documentElement, { childList: true });
 
         // 🌟 마지막 읽은 성경 책/장 즉시 동기화
-        var lastBook = localStorage.getItem('sb_book') || localStorage.getItem('calvary_last_book') || '로마서';
-        var lastChapter = localStorage.getItem('sb_chapter') || localStorage.getItem('calvary_last_chapter') || '10';
+        var lastBook = localStorage.getItem('sb_book') || localStorage.getItem('calvary_last_book') || '창세기';
+        var lastChapter = localStorage.getItem('sb_chapter') || localStorage.getItem('calvary_last_chapter') || '1';
         var unit = (lastBook === '시편') ? '편' : '장';
         var headingText = lastBook + ' ' + lastChapter + unit;
         document.addEventListener('DOMContentLoaded', function () { 
@@ -118,7 +118,7 @@
   </script>
 
   <!-- Stylesheet (밝고 세련된 프리미엄 바이블 스타일) -->
-  <link rel="stylesheet" href="css/styles.css?v=464">
+  <link rel="stylesheet" href="css/styles.css?v=465">
 </head>
 
 <body>
@@ -249,12 +249,12 @@
                     <span>화면 배경</span>
                   </div>
                   <div class="reader-theme-swatches">
-                    <button type="button" class="btn-theme-swatch theme-opt-midnight active" data-theme="midnight"
+                    <button type="button" class="btn-theme-swatch theme-opt-midnight" data-theme="midnight"
                       onclick="app.setBibleReaderTheme('midnight', event)" aria-label="미드나잇 다크 테마">
                       <span class="swatch-circle swatch-midnight"></span>
                       <span class="swatch-label">미드나잇</span>
                     </button>
-                    <button type="button" class="btn-theme-swatch theme-opt-sepia" data-theme="sepia"
+                    <button type="button" class="btn-theme-swatch theme-opt-sepia active" data-theme="sepia"
                       onclick="app.setBibleReaderTheme('sepia', event)" aria-label="아이보리 테마">
                       <span class="swatch-circle swatch-sepia"></span>
                       <span class="swatch-label">아이보리</span>
@@ -284,13 +284,13 @@
                       <span class="fs-step-icon small">A</span>
                     </button>
                     <div class="fs-level-indicator" id="bibleReaderFsTrack">
-                      <span class="fs-track-tick" data-level="15"
+                      <span class="fs-track-tick active" data-level="15"
                         onclick="app.setBibleReaderFontSize(15, event)"></span>
-                      <span class="fs-track-tick" data-level="16"
+                      <span class="fs-track-tick active" data-level="16"
                         onclick="app.setBibleReaderFontSize(16, event)"></span>
-                      <span class="fs-track-tick" data-level="17"
+                      <span class="fs-track-tick active" data-level="17"
                         onclick="app.setBibleReaderFontSize(17, event)"></span>
-                      <span class="fs-track-tick" data-level="18"
+                      <span class="fs-track-tick active current" data-level="18"
                         onclick="app.setBibleReaderFontSize(18, event)"></span>
                       <span class="fs-track-tick" data-level="19"
                         onclick="app.setBibleReaderFontSize(19, event)"></span>
@@ -363,10 +363,10 @@
                   <div class="reader-segmented-toggle speed-toggle" role="radiogroup" aria-label="낭독 속도 선택">
                     <button type="button" class="btn-segmented-pill" data-speed="0.8"
                       onclick="app.setBibleTtsSpeed(0.8, event)" role="radio">0.8x</button>
-                    <button type="button" class="btn-segmented-pill active" data-speed="0.9"
+                    <button type="button" class="btn-segmented-pill" data-speed="0.9"
                       onclick="app.setBibleTtsSpeed(0.9, event)" role="radio">0.9x</button>
-                    <button type="button" class="btn-segmented-pill" data-speed="1.0"
-                      onclick="app.setBibleTtsSpeed(1.0, event)" role="radio">1.0x</button>
+                    <button type="button" class="btn-segmented-pill active" data-speed="1.0"
+                      onclick="app.setBibleTtsSpeed(1.0, event)" role="radio" aria-checked="true">1.0x</button>
                     <button type="button" class="btn-segmented-pill" data-speed="1.1"
                       onclick="app.setBibleTtsSpeed(1.1, event)" role="radio">1.1x</button>
                   </div>
@@ -377,12 +377,12 @@
                   <div class="reader-settings-title">
                     <span>NIV 영어 대조</span>
                     <span id="bibleReaderNivBadge" class="reader-fs-badge"
-                      style="background: rgba(245, 158, 11, 0.15); color: #F59E0B; font-weight: 700;">OFF</span>
+                      style="background: rgba(16, 185, 129, 0.15); color: #10B981; font-weight: 700;">ON</span>
                   </div>
                   <div class="reader-segmented-toggle niv-toggle" role="radiogroup" aria-label="NIV 영어 성경 대조 선택">
-                    <button type="button" class="btn-segmented-pill active" id="btnNivToggleOff"
+                    <button type="button" class="btn-segmented-pill" id="btnNivToggleOff"
                       onclick="app.setBibleNivMode(false, event)">개역개정만</button>
-                    <button type="button" class="btn-segmented-pill" id="btnNivToggleOn"
+                    <button type="button" class="btn-segmented-pill active" id="btnNivToggleOn"
                       onclick="app.setBibleNivMode(true, event)">한·영 대조 (NIV)</button>
                   </div>
                 </div>
@@ -1481,7 +1481,7 @@
 
   <!-- Scripts -->
   <script src="js/bible-reels-data.js?v=412"></script>
-  <script src="js/app.js?v=464"></script>
+  <script src="js/app.js?v=465"></script>
 </body>
 
 </html>

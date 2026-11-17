@@ -86,8 +86,8 @@ class ShalomBibleApp {
     this.bibleFullData = null;
     this.bibleFullDataPromise = null;
     this.bibleBooksMeta = null;
-    this.bibleReaderCurrentBook = localStorage.getItem('sb_book') || '시편';
-    this.bibleReaderCurrentChapter = parseInt(localStorage.getItem('sb_chapter') || '23', 10);
+    this.bibleReaderCurrentBook = localStorage.getItem('sb_book') || '창세기';
+    this.bibleReaderCurrentChapter = parseInt(localStorage.getItem('sb_chapter') || '1', 10);
     this.bibleReaderFontSize = parseInt(localStorage.getItem('sb_fontsize') || '18', 10);
     this.bibleReaderTheme = localStorage.getItem('calvary_bible_theme') || localStorage.getItem('calvary_bible_reader_theme') || 'sepia';
     this.bibleReaderSelectedVerses = new Set();
@@ -105,7 +105,7 @@ class ShalomBibleApp {
 
     // 말씀 낭독 상태
     this.ttsGender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
-    this.ttsSpeed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
+    this.ttsSpeed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '1.0');
     this._speechQueueToken = 0;
     this.isSpeakingVerse = false;
     this.isSpeakingChapter = false;
@@ -114,8 +114,9 @@ class ShalomBibleApp {
     this.chapterSpeechPausedChapter = null;
     this.chapterSpeechPausedVerse = 0;
 
-    // 📖 NIV 영어 성경 대조 전역 상태 (모든 권/장/절 일괄 대조 및 영구 기억)
-    this.isNivGlobalMode = (localStorage.getItem('calvary_bible_niv_mode') === 'true');
+    // 📖 NIV 영어 성경 대조 전역 상태 (기본 ON 설정: 전체 권/장/절 일괄 대조)
+    const savedNiv = localStorage.getItem('calvary_bible_niv_mode');
+    this.isNivGlobalMode = (savedNiv === null) ? true : (savedNiv === 'true');
     this.activeNivChapter = null;
     this.bibleNivDb = null;
     this.openedNivVerses = new Set();
@@ -180,8 +181,8 @@ class ShalomBibleApp {
     this.updateBibleReaderSavedBadge();
     this.updateHymnSavedHeaderCount();
 
-    // 성경통독 뷰어 초기화 및 표시 (성가대앱 원본 100% 동일)
-    await this.openBibleReader(this.bibleReaderCurrentBook || '시편', this.bibleReaderCurrentChapter || 23);
+    // 성경통독 뷰어 초기화 및 표시 (기본 창세기 1장 1절)
+    await this.openBibleReader(this.bibleReaderCurrentBook || '창세기', this.bibleReaderCurrentChapter || 1, 1);
 
     // 활성 탭 상태 명시 (상단 헤더 우측 액션 버튼 가시성 제어)
     document.body.setAttribute('data-active-tab', 'bible');
@@ -3653,7 +3654,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     localStorage.setItem('calvary_last_chapter', chapter.toString());
 
     // 저장된 폰트 크기 및 화면 테마 복원 (마지막 선택 테마 100% 영구 복원)
-    const savedFs = localStorage.getItem('calvary_bible_reader_fs') || '16';
+    const savedFs = localStorage.getItem('calvary_bible_reader_fs') || '18';
     document.documentElement.style.setProperty('--bible-reader-fs', `${savedFs}px`);
     this.applyBibleReaderFonts();
     let savedTheme = localStorage.getItem('calvary_bible_theme') || localStorage.getItem('calvary_bible_reader_theme') || 'sepia';
@@ -4233,7 +4234,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     }
     this._suppressScrollClose = true;
     const LEVELS = [14, 15, 16, 17, 18, 19, 20, 22, 24];
-    let currentFs = parseInt(localStorage.getItem('calvary_bible_reader_fs') || '16', 10);
+    let currentFs = parseInt(localStorage.getItem('calvary_bible_reader_fs') || '18', 10);
     let idx = LEVELS.indexOf(currentFs);
     if (idx === -1) {
       idx = LEVELS.reduce((closest, val, i) => Math.abs(val - currentFs) < Math.abs(LEVELS[closest] - currentFs) ? i : closest, 0);
@@ -4322,13 +4323,13 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   syncBibleReaderSettingsUI() {
-    const currentFs = parseInt(localStorage.getItem('calvary_bible_reader_fs') || '16', 10);
+    const currentFs = parseInt(localStorage.getItem('calvary_bible_reader_fs') || '18', 10);
     const fsDisplay = document.getElementById('bibleReaderFsDisplay');
     if (fsDisplay) fsDisplay.textContent = `${currentFs}px`;
 
     // 폰트 트랙 도트(인디케이터) 상태 동기화
     document.querySelectorAll('#bibleReaderFsTrack .fs-track-tick').forEach(tick => {
-      const level = parseInt(tick.dataset?.level || '16', 10);
+      const level = parseInt(tick.dataset?.level || '18', 10);
       tick.classList.toggle('active', level <= currentFs);
       tick.classList.toggle('current', level === currentFs);
     });
@@ -4348,7 +4349,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     });
 
     // ⚡ 낭독 속도 세그먼트 토글 동기화 (0.8x, 0.9x, 1.0x, 1.1x)
-    const currentSpeed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
+    const currentSpeed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '1.0');
     document.querySelectorAll('.speed-toggle .btn-segmented-pill').forEach(btn => {
       const btnSpeed = parseFloat(btn.dataset.speed || '0.9');
       const isActive = Math.abs(btnSpeed - currentSpeed) < 0.05;
