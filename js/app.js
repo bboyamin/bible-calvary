@@ -697,15 +697,16 @@ class ShalomBibleApp {
     if (tabId === 'hymn') {
       this.initHymnScrollListener();
       setTimeout(() => {
+        this.setupHymnSentinelObserver();
         const sentinel = document.getElementById('hymnScrollSentinel');
-        if (sentinel) {
-          this.attachHymnScrollObserver(sentinel);
+        if (sentinel && sentinel.style.display !== 'none') {
           const rect = sentinel.getBoundingClientRect();
-          if (rect.top <= window.innerHeight + 500) {
+          const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+          if (rect.top <= vh + 600) {
             this.appendNextHymnBatch(true);
           }
         }
-      }, 50);
+      }, 60);
     }
 
     document.body.style.overflow = '';
@@ -730,7 +731,6 @@ class ShalomBibleApp {
   }
 
   renderHymnList(keyword = '', cat = 'all') {
-    this.removeHymnScrollObserver();
     const container = document.getElementById('hymnListContainer');
     if (!container) return;
 
@@ -746,7 +746,7 @@ class ShalomBibleApp {
 
     this.hymnFilteredList = list;
     this.hymnRenderedCount = 0;
-    container.innerHTML = '';
+    this._isAppendingHymn = false;
 
     if (list.length === 0) {
       container.innerHTML = `
@@ -758,28 +758,21 @@ class ShalomBibleApp {
       return;
     }
 
-    this.appendNextHymnBatch(false);
-  }
+    // 1. 카드 전용 서브 컨테이너와 하단 고정 센티넬 구조 생성
+    container.innerHTML = `
+      <div id="hymnCardsSubContainer" style="display: flex; flex-direction: column; gap: 8px;"></div>
+      <div id="hymnScrollSentinel" class="hymn-scroll-sentinel" onclick="app.appendNextHymnBatch(true)" style="cursor: pointer;" title="터치하여 더 불러오기">
+        <span class="hymn-spinner"></span>
+        <span id="hymnSentinelText">찬송가 불러오는 중...</span>
+      </div>
+    `;
 
-  initHymnScrollListener() {
-    if (this._hymnScrollListenerAttached) return;
-    this._hymnScrollListenerAttached = true;
-    let ticking = false;
-    window.addEventListener('scroll', () => {
-      if (this.currentTab !== 'hymn') return;
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(() => {
-        ticking = false;
-        const sentinel = document.getElementById('hymnScrollSentinel');
-        if (sentinel) {
-          const rect = sentinel.getBoundingClientRect();
-          if (rect.top <= (window.innerHeight || document.documentElement.clientHeight) + 500) {
-            this.appendNextHymnBatch(true);
-          }
-        }
-      });
-    }, { passive: true });
+    // 2. 첫 50개 카드 렌더링
+    this.appendNextHymnBatch(false);
+
+    // 3. 센티넬 감지 옵저버 연결 및 스크롤 리스너 활성화
+    this.setupHymnSentinelObserver();
+    this.initHymnScrollListener();
   }
 
   appendNextHymnBatch(isAppend = true) {
@@ -787,22 +780,23 @@ class ShalomBibleApp {
     this._isAppendingHymn = true;
 
     try {
-      const container = document.getElementById('hymnListContainer');
-      if (!container || !Array.isArray(this.hymnFilteredList)) return;
+      const subContainer = document.getElementById('hymnCardsSubContainer');
+      const sentinel = document.getElementById('hymnScrollSentinel');
+      const sentinelText = document.getElementById('hymnSentinelText');
+      if (!subContainer || !Array.isArray(this.hymnFilteredList)) return;
 
+      const total = this.hymnFilteredList.length;
       const start = this.hymnRenderedCount;
-      if (start >= this.hymnFilteredList.length) {
-        this.removeHymnScrollObserver();
+
+      if (start >= total) {
+        if (sentinel) sentinel.style.display = 'none';
         return;
       }
 
       const batchSize = 50;
-      const end = Math.min(start + batchSize, this.hymnFilteredList.length);
+      const end = Math.min(start + batchSize, total);
       const batch = this.hymnFilteredList.slice(start, end);
       this.hymnRenderedCount = end;
-
-      const oldSentinel = document.getElementById('hymnScrollSentinel');
-      if (oldSentinel) oldSentinel.remove();
 
       const batchHtml = batch.map(h => `
         <div class="hymn-card-item hymn-card-fade-in" id="hymn_card_${h.num}" onclick="app.openHymnPlayer(${h.num})">
@@ -824,61 +818,80 @@ class ShalomBibleApp {
         </div>
       `).join('');
 
-      if (!isAppend) {
-        container.innerHTML = batchHtml;
-      } else {
-        container.insertAdjacentHTML('beforeend', batchHtml);
-      }
+      subContainer.insertAdjacentHTML('beforeend', batchHtml);
 
-      if (this.hymnRenderedCount < this.hymnFilteredList.length) {
-        const sentinel = document.createElement('div');
-        sentinel.id = 'hymnScrollSentinel';
-        sentinel.className = 'hymn-scroll-sentinel';
-        sentinel.setAttribute('onclick', 'app.appendNextHymnBatch(true)');
-        sentinel.setAttribute('style', 'cursor: pointer;');
-        sentinel.innerHTML = `<span class="hymn-spinner"></span> <span>찬송가 더 보기 (${this.hymnRenderedCount} / ${this.hymnFilteredList.length}장)</span>`;
-        container.appendChild(sentinel);
-        this.attachHymnScrollObserver(sentinel);
-      } else {
-        this.removeHymnScrollObserver();
+      if (sentinel && sentinelText) {
+        if (this.hymnRenderedCount >= total) {
+          sentinel.style.display = 'none';
+        } else {
+          sentinel.style.display = 'flex';
+          sentinelText.textContent = `찬송가 더 보기 (${this.hymnRenderedCount} / ${total}장)`;
+        }
       }
     } finally {
       setTimeout(() => {
         this._isAppendingHymn = false;
-      }, 80);
+      }, 50);
     }
   }
 
-  attachHymnScrollObserver(sentinelEl) {
-    this.removeHymnScrollObserver();
-    if (!('IntersectionObserver' in window)) {
-      return;
-    }
-    try {
-      this.hymnScrollObserver = new IntersectionObserver((entries) => {
-        if (entries[0] && entries[0].isIntersecting) {
-          this.appendNextHymnBatch(true);
-        }
-      }, {
-        root: null,
-        rootMargin: '0px 0px 500px 0px',
-        threshold: 0
-      });
-      this.hymnScrollObserver.observe(sentinelEl);
-    } catch (e) {
-      console.warn('Hymn IntersectionObserver warning:', e);
-    }
-  }
-
-  removeHymnScrollObserver() {
+  setupHymnSentinelObserver() {
     if (this.hymnScrollObserver) {
-      try {
-        this.hymnScrollObserver.disconnect();
-      } catch (e) {}
+      try { this.hymnScrollObserver.disconnect(); } catch (e) {}
       this.hymnScrollObserver = null;
     }
-    const oldSentinel = document.getElementById('hymnScrollSentinel');
-    if (oldSentinel) oldSentinel.remove();
+    const sentinel = document.getElementById('hymnScrollSentinel');
+    if (!sentinel) return;
+
+    if ('IntersectionObserver' in window) {
+      try {
+        this.hymnScrollObserver = new IntersectionObserver((entries) => {
+          if (entries[0] && entries[0].isIntersecting) {
+            this.appendNextHymnBatch(true);
+          }
+        }, {
+          root: null,
+          rootMargin: '0px 0px 600px 0px',
+          threshold: 0
+        });
+        this.hymnScrollObserver.observe(sentinel);
+      } catch (e) {
+        console.warn('Hymn IntersectionObserver warning:', e);
+      }
+    }
+  }
+
+  initHymnScrollListener() {
+    if (this._hymnScrollListenerAttached) return;
+    this._hymnScrollListenerAttached = true;
+
+    const checkTrigger = () => {
+      const tabHymn = document.getElementById('tab-hymn');
+      if (!tabHymn || !tabHymn.classList.contains('active')) return;
+      const sentinel = document.getElementById('hymnScrollSentinel');
+      if (!sentinel || sentinel.style.display === 'none') return;
+
+      const rect = sentinel.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      if (rect.top <= vh + 600) {
+        this.appendNextHymnBatch(true);
+      }
+    };
+
+    let ticking = false;
+    const onScrollOrWheel = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        checkTrigger();
+      });
+    };
+
+    window.addEventListener('scroll', onScrollOrWheel, { passive: true });
+    window.addEventListener('wheel', onScrollOrWheel, { passive: true });
+    window.addEventListener('resize', onScrollOrWheel, { passive: true });
+    document.addEventListener('scroll', onScrollOrWheel, { passive: true });
   }
 
   openHymnPlayer(hymnNum) {

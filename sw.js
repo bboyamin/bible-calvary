@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calvary-bible-v458';
+const CACHE_NAME = 'calvary-bible-v460';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -45,8 +45,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // HTML 문서는 항상 최신 버전을 받기 위해 Network First, Fallback to Cache
-  if (event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
+  // HTML, JS, CSS 핵심 파일은 항상 최신 버전을 받기 위해 Network First, Fallback to Cache
+  const isCodeAsset = event.request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('.css');
+  if (isCodeAsset) {
     event.respondWith(
       fetch(event.request).then(res => {
         if (res && res.status === 200) {
