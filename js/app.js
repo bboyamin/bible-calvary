@@ -890,6 +890,7 @@ class ShalomBibleApp {
 
     window.addEventListener('scroll', onScrollOrWheel, { passive: true });
     window.addEventListener('wheel', onScrollOrWheel, { passive: true });
+    window.addEventListener('touchmove', onScrollOrWheel, { passive: true });
     window.addEventListener('resize', onScrollOrWheel, { passive: true });
     document.addEventListener('scroll', onScrollOrWheel, { passive: true });
   }
