@@ -4463,7 +4463,11 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }
       return numStr;
     }
-    return text.replace(/(\d+)\s*(장|편|절)/g, (match, p1, p2) => `${numToKorean(p1)} ${p2}`);
+    // 🌟 절 번호 뒤에 '... \n'을 부여하여 AI 기계음 느낌을 없애고 경건하고 자연스러운 쉼(호흡) 제공
+    return text.replace(/(\d+)\s*(장|편|절)(?:\.|\.\.\.)?/g, (match, p1, p2) => {
+      const kor = `${numToKorean(p1)} ${p2}`;
+      return (p2 === '절') ? `${kor}... \n` : `${kor}, `;
+    });
   }
 
   // 🌟 구절 터치 즉시 0초 딜레이 사전 로드 (Pre-fetch)
@@ -4471,7 +4475,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     try {
       const unit = this.getBibleChapterUnit(book);
       const cleanText = text.replace(/[\(\)\[\]"']/g, '').trim();
-      const rawSpeechText = `${book} ${chapter}${unit} ${verse}절. ${cleanText}`;
+      const rawSpeechText = `${book} ${chapter}${unit} ${verse}절... \n${cleanText}`;
       const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
 
       const gender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
@@ -4626,8 +4630,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const unit = this.getBibleChapterUnit(book);
 
     const cleanText = text.replace(/[\(\)\[\]"']/g, '').trim();
-    // 🌟 10장 -> 십 장, 21절 -> 이십일 절 한자어 수사 발음 교정 (열장 오독 100% 방지)
-    const rawSpeechText = `${book} ${chapter}${unit} ${verse}절. ${cleanText}`;
+    // 🌟 10장 -> 십 장, 21절 -> 이십일 절 한자어 수사 발음 교정 및 절 번호 후 경건한 호흡(... \n) 부여
+    const rawSpeechText = `${book} ${chapter}${unit} ${verse}절... \n${cleanText}`;
     const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
 
     // 🌟 영어 성경 대조 활성화 여부 판별 (한글만 볼 때는 한글만 낭독, 영어 대조가 띄워져 있을 때는 한글 ➔ 영어 순차 연속 낭독)
@@ -4645,15 +4649,24 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const speed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
     const cacheKey = `${book}_${chapter}_${verse}_${gender}_${speed}`;
 
-    // 한글 낭독 완료 후 콜백 (영어 성경 대조가 켜져 있으면 0.45초 호흡 휴지 후 영어 연속 낭독)
+    // 🌟 영어 오디오 백그라운드 사전 버퍼링 (한글 낭독 끝난 후 즉시 0초 딜레이 재생)
+    let enPreAudio = null;
+    if (isNivShowing && nivText) {
+      const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
+      const enTtsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
+      enPreAudio = new Audio(enTtsUrl);
+      enPreAudio.preload = 'auto';
+    }
+
+    // 한글 낭독 완료 후 콜백 (영어 성경 대조가 켜져 있으면 0.18초 자연스러운 호흡 휴지 후 영어 연속 낭독)
     const onKoreanFinished = () => {
       if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
       if (isNivShowing && nivText) {
         setTimeout(() => {
           if (this.isSpeakingVerse && token === this._speechQueueToken) {
-            this.playEnglishVerseSpeech(nivText, gender, speed, token);
+            this.playEnglishVerseSpeech(nivText, gender, speed, token, enPreAudio);
           }
-        }, 450);
+        }, 180);
       } else {
         this.resetVerseSpeechUI();
       }
@@ -4694,7 +4707,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   }
 
   // 🌟 NIV 영어 성경 원어민 음성 낭독 (Edge Neural en-US-Guy / Jenny & 로컬 Web Speech Fallback)
-  async playEnglishVerseSpeech(nivText, gender, speed, token) {
+  async playEnglishVerseSpeech(nivText, gender, speed, token, existingAudio = null) {
     if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
 
     const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
@@ -4705,7 +4718,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     try {
       const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
-      const audio = new Audio(ttsUrl);
+      const audio = existingAudio || new Audio(ttsUrl);
       this.currentVerseAudio = audio;
 
       audio.onended = () => {
@@ -4970,9 +4983,10 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       const cleanText = rawText.replace(/[\(\)\[\]"']/g, '').trim();
 
       // 1절에는 권/장/절 포함, 2절부터는 절 번호와 본문만 정갈하게 낭독
+      // 🌟 절 번호 뒤 '... \n'을 부여하여 AI 기계음 느낌을 없애고 경건하고 자연스러운 쉼(호흡) 제공
       const rawSpeechText = (idx === 0)
-        ? `${book} ${chapter}${unit} 1절. ${cleanText}`
-        : `${vNum}절. ${cleanText}`;
+        ? `${book} ${chapter}${unit} 1절... \n${cleanText}`
+        : `${vNum}절... \n${cleanText}`;
       const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
 
       // 본문 뷰에서 현재 읽는 구절 하이라이트 및 부드러운 스크롤 이동
@@ -4989,14 +5003,23 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       const isNivShowing = this.isVerseNivOpen(book, chapter, vNum);
       const nivText = isNivShowing ? this.getNivVerseText(book, chapter, vNum) : '';
 
+      // 🌟 영어 성경 대조가 켜져 있으면 한글 낭독 중에 미리 백그라운드 사전 버퍼링
+      let enPreAudio = null;
+      if (isNivShowing && nivText) {
+        const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
+        const enTtsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
+        enPreAudio = new Audio(enTtsUrl);
+        enPreAudio.preload = 'auto';
+      }
+
       // 오디오 1회 재생 Promise 헬퍼
-      const playAudioPromise = (url) => {
+      const playAudioPromise = (url, existingAudio = null) => {
         return new Promise((resolve) => {
           if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
             resolve(false);
             return;
           }
-          const audio = new Audio(url);
+          const audio = existingAudio || new Audio(url);
           this.currentVerseAudio = audio;
 
           audio.onended = () => {
@@ -5020,14 +5043,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
-      // 2) 영어 성경 대조가 켜져 있는 경우 NIV 연속 낭독
+      // 2) 영어 성경 대조가 켜져 있는 경우 NIV 연속 낭독 (텀을 180ms로 단축)
       if (isNivShowing && nivText) {
-        await new Promise(r => setTimeout(r, 400));
+        await new Promise(r => setTimeout(r, 180));
         if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
         const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
         const enTtsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
-        await playAudioPromise(enTtsUrl);
+        await playAudioPromise(enTtsUrl, enPreAudio);
       }
 
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;

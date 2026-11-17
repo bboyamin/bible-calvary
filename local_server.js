@@ -154,9 +154,10 @@ function convertBibleNumbersToKorean(text) {
     return numStr;
   }
 
-  // 1. 장/편/절 앞의 숫자 변환 (10장 -> 십 장, 21절 -> 이십일 절)
-  return text.replace(/(\d+)\s*(장|편|절)/g, (match, p1, p2) => {
-    return `${numToKorean(p1)} ${p2}`;
+  // 1. 장/편/절 앞의 숫자 변환 및 절 번호 후 은혜로운 호흡 정적(... \n) 부여
+  return text.replace(/(\d+)\s*(장|편|절)(?:\.|\.\.\.)?/g, (match, p1, p2) => {
+    const kor = `${numToKorean(p1)} ${p2}`;
+    return (p2 === '절') ? `${kor}... \n` : `${kor}, `;
   });
 }
 
