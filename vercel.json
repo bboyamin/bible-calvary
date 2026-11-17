@@ -1,7 +1,9 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/api/exaone", "destination": "/api/exaone" }
+    { "source": "/api/exaone", "destination": "/api/exaone" },
+    { "source": "/api/tts", "destination": "/api/tts" }
   ]
 }
+
 

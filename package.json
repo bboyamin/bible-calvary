@@ -8,8 +8,18 @@
     "start": "node local_server.js",
     "dev": "node local_server.js"
   },
-  "keywords": ["bible", "hymn", "meditation", "ai", "pwa", "korean"],
+  "keywords": [
+    "bible",
+    "hymn",
+    "meditation",
+    "ai",
+    "pwa",
+    "korean"
+  ],
   "author": "Calvary Church",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "node-edge-tts": "^1.2.12",
+    "ws": "^8.23.0"
+  }
 }
-

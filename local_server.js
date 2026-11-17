@@ -276,6 +276,34 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // 1-1. /api/tts 엔드포인트 처리 (실시간 신경망 음성 합성 & 아이폰 무음모드 바이패스)
+  if (pathname === '/api/tts') {
+    import('./api/tts.js').then(m => {
+      const mockReq = {
+        query: Object.fromEntries(parsedUrl.searchParams.entries()),
+        method: req.method
+      };
+      const mockRes = {
+        status: (code) => {
+          res.statusCode = code;
+          return mockRes;
+        },
+        setHeader: (k, v) => res.setHeader(k, v),
+        json: (data) => {
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify(data));
+        },
+        send: (data) => res.end(data),
+        end: () => res.end()
+      };
+      m.default(mockReq, mockRes);
+    }).catch(err => {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message }));
+    });
+    return;
+  }
+
   // 1. /api/exaone 또는 /api/chat 엔드포인트 처리
   if (pathname === '/api/exaone' || pathname === '/api/chat') {
     if (req.method === 'GET') {

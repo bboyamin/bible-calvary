@@ -5594,10 +5594,10 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }
       return numStr;
     }
-    // 🌟 절 번호 뒤에 '... \n'을 부여하여 AI 기계음 느낌을 없애고 경건하고 자연스러운 쉼(호흡) 제공
+    // 🌟 절/장 번호 뒤 마침표(.)나 온점을 완전히 제거하고 쉼표(, )로 대체하여 '마침표' 음성 발음 원천 방지
     return text.replace(/(\d+)\s*(장|편|절)(?:\.|\.\.\.)?/g, (match, p1, p2) => {
       const kor = `${numToKorean(p1)} ${p2}`;
-      return (p2 === '절') ? `${kor}... \n` : `${kor}, `;
+      return `${kor}, `;
     });
   }
 
@@ -5619,7 +5619,11 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       this.stopVerseSpeech();
       return;
     }
-    // 🌟 iOS 사파리 & 안드로이드 크롬 사용자 터치 제스처 동기 활성화
+    // 🌟 iOS 사파리 & 모바일 브라우저 오디오 사전 언락 (사용자 직접 탭 제스처 동기화)
+    try {
+      const a = this.getTtsAudioElement();
+      a.load();
+    } catch (e) {}
     if ('speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -5673,9 +5677,9 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (!koreanVoices.length) return null;
 
     if (isMale) {
-      // 1. 남성 보이스 탐색 (삼성 빅스비 민수, MS 인준/신지, 구글 남성 등)
+      // 1. 남성 보이스 탐색 (삼성 빅스비 민수, MS 인준/신지, 구글 남성, 애플 Siri Voice 2 등)
       const maleVoice = koreanVoices.find(v => 
-        /injoon|minsu|min-su|minho|sinji|male|남성|man|david/i.test(v.name)
+        /injoon|minsu|min-su|minho|sinji|male|남성|man|david|voice\s*2|voice2|보이스\s*2/i.test(v.name)
       );
       if (maleVoice) return { voice: maleVoice, isRealMale: true };
 
@@ -5701,36 +5705,79 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   // 🌟 구절 텍스트를 문장 단위로 분할하여 실제 목사님 호흡(쉼) 부여
   splitTextIntoBreaths(introText, bodyText) {
     const chunks = [];
-    if (introText) chunks.push(introText);
+    if (introText) {
+      const cleanIntro = introText.replace(/[.!?；;]/g, ', ').replace(/\s+/g, ' ').trim();
+      if (cleanIntro) chunks.push(cleanIntro);
+    }
 
-    // 특수문자 정돈
+    // 🌟 모든 마침표(. / … / ..)를 쉼표(,)로 변환하여 음성 엔진이 '마침표'를 소리내어 읽는 현상 원천 차단
     const cleanBody = bodyText
-      .replace(/[\(\)\[\]"']/g, '')
+      .replace(/[\(\)\[\]"'"“”‘’]/g, '')
+      .replace(/\.{2,}/g, ' ')
+      .replace(/([0-9]+)\s*(장|편|절)\s*\./g, '$1$2 ')
+      .replace(/[.!?；;]/g, ', ')
+      .replace(/\s*,\s*/g, ', ')
+      .replace(/,\s*,/g, ', ')
       .replace(/\s+/g, ' ')
       .trim();
 
-    // 문장 부호(. ! ? ;) 기준으로 1차 분할
-    const sentences = cleanBody.match(/[^.!?；;]+[.!?；;]+|[^.!?；;]+$/g) || [cleanBody];
+    // 쉼표(,) 기준으로 자연스럽게 호흡 분할
+    const sentences = cleanBody.split(/,\s*/);
 
     sentences.forEach(sentence => {
       const trimmed = sentence.trim();
       if (!trimmed) return;
-
-      // 문장이 35자 이상으로 길고 중간에 쉼표(,)가 있다면 호흡을 위해 쉼표 기준 분할
-      if (trimmed.length > 35 && trimmed.includes(',')) {
-        const subParts = trimmed.split(/,(?=\s)/);
-        subParts.forEach((part, idx) => {
-          const subTrimmed = part.trim();
-          if (subTrimmed) {
-            chunks.push(idx < subParts.length - 1 ? `${subTrimmed},` : subTrimmed);
-          }
-        });
-      } else {
-        chunks.push(trimmed);
-      }
+      chunks.push(trimmed);
     });
 
     return chunks.length ? chunks : [cleanBody];
+  }
+
+  // 🌟 iOS 사파리 & 모바일 브라우저 무음 모드 오디오 바이패스 및 오디오 세션 유지
+  getTtsAudioElement() {
+    if (!this.sharedTtsAudio) {
+      this.sharedTtsAudio = new Audio();
+      this.sharedTtsAudio.preload = 'auto';
+    }
+    return this.sharedTtsAudio;
+  }
+
+  playTtsAudio(url) {
+    return new Promise((resolve, reject) => {
+      const audio = this.getTtsAudioElement();
+      this.currentVerseAudio = audio;
+
+      let settled = false;
+      const onEnded = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        this.currentVerseAudio = null;
+        resolve();
+      };
+      const onError = (e) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        this.currentVerseAudio = null;
+        reject(e || new Error('TTS Audio playback failed'));
+      };
+      const cleanup = () => {
+        audio.removeEventListener('ended', onEnded);
+        audio.removeEventListener('error', onError);
+      };
+
+      audio.addEventListener('ended', onEnded);
+      audio.addEventListener('error', onError);
+      audio.src = url;
+      audio.play().catch(err => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        this.currentVerseAudio = null;
+        reject(err);
+      });
+    });
   }
 
   async startVerseSpeech() {
@@ -5741,9 +5788,16 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const { book, chapter, verse, text } = this.selectedVerseData;
     const unit = this.getBibleChapterUnit(book);
 
-    const cleanText = text.replace(/[\(\)\[\]"']/g, '').trim();
-    // 🌟 10장 -> 십 장, 21절 -> 이십일 절 한자어 수사 발음 교정 및 절 번호 후 경건한 호흡(... \n) 부여
-    const rawSpeechText = `${book} ${chapter}${unit} ${verse}절... \n${cleanText}`;
+    const cleanText = text
+      .replace(/[\(\)\[\]"'"“”‘’]/g, '')
+      .replace(/\.{2,}/g, ' ')
+      .replace(/([0-9]+)\s*(장|편|절)\s*\./g, '$1$2 ')
+      .replace(/[.!?；;]/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // 🌟 '마침표' 단어가 읽히지 않도록 절 번호 뒤에도 쉼표(, ) 부여
+    const rawSpeechText = `${book} ${chapter}${unit}, ${verse}절, ${cleanText}`;
     const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
 
     // 🌟 영어 성경 대조 활성화 여부 판별 (한글만 볼 때는 한글만 낭독, 영어 대조가 띄워져 있을 때는 한글 ➔ 영어 순차 연속 낭독)
@@ -5766,7 +5820,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       if (isNivShowing && nivText) {
         setTimeout(() => {
           if (this.isSpeakingVerse && token === this._speechQueueToken) {
-            this.playLocalEnglishSpeech(nivText, gender, speed, token);
+            this.playEnglishVerseSpeech(nivText, gender, speed, token);
           }
         }, 220);
       } else {
@@ -5774,44 +5828,50 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }
     };
 
-    // 기기 내장 Web Speech 엔진으로 즉시 낭독 (iPhone 및 Android 100% 호환)
+    // 🌟 1순위: /api/tts 고품질 신경망 오디오 (아이폰 무음 모드에서도 소리 재생 & 진짜 남성/여성 목소리)
+    try {
+      const ttsUrl = `/api/tts?text=${encodeURIComponent(speechText)}&lang=ko&gender=${gender}&speed=${speed}`;
+      await this.playTtsAudio(ttsUrl);
+      if (this.isSpeakingVerse && token === this._speechQueueToken) {
+        onKoreanFinished();
+      }
+      return;
+    } catch (err) {
+      this.currentVerseAudio = null;
+    }
+
+    // 🌟 2순위 Fallback: 브라우저 로컬 엔진 (오프라인 대응)
     this.playLocalBreathSpeech(speechText, gender, speed, token, onKoreanFinished);
   }
 
-  // 🌟 NIV 영어 성경 원어민 음성 낭독 (로컬 Web Speech API)
-  playLocalEnglishSpeech(nivText, gender, speed, token) {
-    if (!('speechSynthesis' in window)) {
+  // 🌟 NIV 영어 성경 원어민 음성 낭독
+  async playEnglishVerseSpeech(nivText, gender, speed, token) {
+    if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
+
+    const cleanNivText = nivText
+      .replace(/[\(\)\[\]"'"“”‘’]/g, '')
+      .replace(/\.{2,}/g, ' ')
+      .replace(/[.!?；;]/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (!cleanNivText) {
       this.resetVerseSpeechUI();
       return;
     }
 
-    try { window.speechSynthesis.resume(); } catch (e) {}
-
-    const isMale = gender === 'male';
-    const voiceInfo = this.findBestEnglishVoice(isMale);
-    const utterance = new SpeechSynthesisUtterance(nivText);
-    utterance.lang = 'en-US';
-
-    if (voiceInfo && voiceInfo.voice) {
-      utterance.voice = voiceInfo.voice;
+    try {
+      const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
+      await this.playTtsAudio(ttsUrl);
+      if (token === this._speechQueueToken) {
+        this.resetVerseSpeechUI();
+      }
+      return;
+    } catch (err) {
+      this.currentVerseAudio = null;
     }
 
-    utterance.pitch = (isMale && voiceInfo && !voiceInfo.isRealMale) ? 0.85 : 1.0;
-    utterance.rate = speed;
-
-    utterance.onend = () => {
-      if (token === this._speechQueueToken) {
-        this.resetVerseSpeechUI();
-      }
-    };
-
-    utterance.onerror = () => {
-      if (token === this._speechQueueToken) {
-        this.resetVerseSpeechUI();
-      }
-    };
-
-    window.speechSynthesis.speak(utterance);
+    this.playLocalEnglishSpeech(cleanNivText, gender, speed, token);
   }
 
   playLocalBreathSpeech(speechText, gender, speed, token = null, onFinish = null) {
@@ -5888,6 +5948,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       try {
         this.currentVerseAudio.pause();
         this.currentVerseAudio.currentTime = 0;
+        this.currentVerseAudio.src = '';
       } catch (e) {}
       this.currentVerseAudio = null;
     }
@@ -5934,6 +5995,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       try {
         this.currentVerseAudio.pause();
         this.currentVerseAudio.currentTime = 0;
+        this.currentVerseAudio.src = '';
       } catch (e) {}
       this.currentVerseAudio = null;
     }
@@ -5993,6 +6055,12 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     this.chapterSpeechPausedVerse = resumeIdx;
     const token = ++this._speechQueueToken;
 
+    // 🌟 iOS 사파리 & 모바일 브라우저 오디오 사전 언락 (사용자 직접 탭 제스처 동기화)
+    try {
+      const a = this.getTtsAudioElement();
+      a.load();
+    } catch (e) {}
+
     const btn = document.getElementById('btnChapterSpeech');
     if (btn) {
       btn.classList.add('is-speaking');
@@ -6027,13 +6095,19 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
       const vNum = idx + 1;
       const rawText = verses[idx];
-      const cleanText = rawText.replace(/[\(\)\[\]"']/g, '').trim();
+      const cleanText = rawText
+        .replace(/[\(\)\[\]"'"“”‘’]/g, '')
+        .replace(/\.{2,}/g, ' ')
+        .replace(/([0-9]+)\s*(장|편|절)\s*\./g, '$1$2 ')
+        .replace(/[.!?；;]/g, ', ')
+        .replace(/\s+/g, ' ')
+        .trim();
 
       // 1절에는 권/장/절 포함, 2절부터는 절 번호와 본문만 정갈하게 낭독
-      // 🌟 절 번호 뒤 '... \n'을 부여하여 AI 기계음 느낌을 없애고 경건하고 자연스러운 쉼(호흡) 제공
+      // 🌟 절 번호 뒤에도 쉼표(,)를 두어 '마침표' 단어 음성 발음 차단 및 자연스러운 호흡(쉼) 제공
       const rawSpeechText = (idx === 0)
-        ? `${book} ${chapter}${unit} 1절... \n${cleanText}`
-        : `${vNum}절... \n${cleanText}`;
+        ? `${book} ${chapter}${unit}, 1절, ${cleanText}`
+        : `${vNum}절, ${cleanText}`;
       const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
 
       // 본문 뷰에서 현재 읽는 구절 하이라이트 및 부드러운 스크롤 이동
@@ -6050,57 +6124,16 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       const isNivShowing = this.isVerseNivOpen(book, chapter, vNum);
       const nivText = isNivShowing ? this.getNivVerseText(book, chapter, vNum) : '';
 
-      // 1) 한국어 성경 낭독 (기기 내장 Web Speech API로 100% 호환 연속 낭독)
-      await new Promise((resolve) => {
-        if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
-          resolve();
-          return;
-        }
+      // 1) 한국어 성경 낭독 (1순위: /api/tts 고품질 오디오 ➔ 2순위: 로컬 Web Speech)
+      if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
-        try { window.speechSynthesis.resume(); } catch (e) {}
-
-        const breathChunks = this.splitTextIntoBreaths('', speechText);
-        const voiceInfo = this.findBestKoreanVoice(isMale);
-        let cIdx = 0;
-
-        const speakChunk = () => {
-          if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
-            resolve();
-            return;
-          }
-          if (cIdx >= breathChunks.length) {
-            resolve();
-            return;
-          }
-
-          const chunkText = breathChunks[cIdx++];
-          const utterance = new SpeechSynthesisUtterance(chunkText);
-          utterance.lang = 'ko-KR';
-          if (voiceInfo && voiceInfo.voice) utterance.voice = voiceInfo.voice;
-          utterance.pitch = isMale ? ((voiceInfo && voiceInfo.isRealMale) ? 0.85 : 0.70) : 1.0;
-          utterance.rate = speed;
-
-          utterance.onend = () => {
-            if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
-              resolve();
-              return;
-            }
-            setTimeout(speakChunk, 260);
-          };
-
-          utterance.onerror = () => {
-            if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
-              resolve();
-              return;
-            }
-            setTimeout(speakChunk, 100);
-          };
-
-          window.speechSynthesis.speak(utterance);
-        };
-
-        speakChunk();
-      });
+      try {
+        const ttsUrl = `/api/tts?text=${encodeURIComponent(speechText)}&lang=ko&gender=${gender}&speed=${speed}`;
+        await this.playTtsAudio(ttsUrl);
+      } catch (e) {
+        if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
+        await this.playLocalChapterVerseSpeech(speechText, 'ko-KR', isMale, speed, token);
+      }
 
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
@@ -6109,23 +6142,22 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         await new Promise(r => setTimeout(r, 220));
         if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
-        await new Promise((resolve) => {
-          const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
-          if (!cleanNivText) { resolve(); return; }
+        const cleanNivText = nivText
+          .replace(/[\(\)\[\]"'"“”‘’]/g, '')
+          .replace(/\.{2,}/g, ' ')
+          .replace(/[.!?；;]/g, ', ')
+          .replace(/\s+/g, ' ')
+          .trim();
 
-          try { window.speechSynthesis.resume(); } catch (e) {}
-
-          const voiceInfo = this.findBestEnglishVoice(isMale);
-          const utterance = new SpeechSynthesisUtterance(cleanNivText);
-          utterance.lang = 'en-US';
-          if (voiceInfo && voiceInfo.voice) utterance.voice = voiceInfo.voice;
-          utterance.pitch = (isMale && voiceInfo && !voiceInfo.isRealMale) ? 0.85 : 1.0;
-          utterance.rate = speed;
-
-          utterance.onend = () => resolve();
-          utterance.onerror = () => resolve();
-          window.speechSynthesis.speak(utterance);
-        });
+        if (cleanNivText) {
+          try {
+            const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
+            await this.playTtsAudio(ttsUrl);
+          } catch (e) {
+            if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
+            await this.playLocalChapterVerseSpeech(cleanNivText, 'en-US', isMale, speed, token);
+          }
+        }
       }
 
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
@@ -6142,6 +6174,44 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     };
 
     playVerseAt(resumeIdx);
+  }
+
+  // 🌟 오프라인 및 로컬 fallback 장 전체 낭독 Promise 헬퍼
+  playLocalChapterVerseSpeech(text, lang, isMale, speed, token) {
+    return new Promise((resolve) => {
+      if (!this.isSpeakingChapter || token !== this._speechQueueToken) { resolve(); return; }
+      if (!('speechSynthesis' in window)) { resolve(); return; }
+
+      try { window.speechSynthesis.resume(); } catch (e) {}
+
+      const breathChunks = this.splitTextIntoBreaths('', text);
+      const voiceInfo = lang.startsWith('ko') ? this.findBestKoreanVoice(isMale) : this.findBestEnglishVoice(isMale);
+      let cIdx = 0;
+
+      const speakChunk = () => {
+        if (!this.isSpeakingChapter || token !== this._speechQueueToken) { resolve(); return; }
+        if (cIdx >= breathChunks.length) { resolve(); return; }
+
+        const chunkText = breathChunks[cIdx++];
+        const utterance = new SpeechSynthesisUtterance(chunkText);
+        utterance.lang = lang;
+        if (voiceInfo && voiceInfo.voice) utterance.voice = voiceInfo.voice;
+        utterance.pitch = isMale ? ((voiceInfo && voiceInfo.isRealMale) ? 0.85 : 0.70) : 1.0;
+        utterance.rate = speed;
+
+        utterance.onend = () => {
+          if (!this.isSpeakingChapter || token !== this._speechQueueToken) { resolve(); return; }
+          setTimeout(speakChunk, 260);
+        };
+        utterance.onerror = () => {
+          if (!this.isSpeakingChapter || token !== this._speechQueueToken) { resolve(); return; }
+          setTimeout(speakChunk, 100);
+        };
+        window.speechSynthesis.speak(utterance);
+      };
+
+      speakChunk();
+    });
   }
 
   resetVerseSpeechUI() {
