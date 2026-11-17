@@ -54,6 +54,8 @@
 
   --font-base: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: 'Gowun Batang', -apple-system, serif;
+  --bible-font-ko: 'Gowun Batang', 'Nanum Myeongjo', Georgia, serif;
+  --bible-font-en: 'Charter', 'Iowan Old Style', 'Georgia', serif;
   --header-height: calc(max(14px, env(safe-area-inset-top, 0px)) + 54px);
 
   /* 📜 0초 로딩 기본 테마 변수 (검은색 미드나잇 깜빡임 원천 차단 - 웜 아이보리 기본값) */
@@ -8356,7 +8358,8 @@ body.theme-forest .bible-reader-overlay,
   top: calc(max(14px, env(safe-area-inset-top, 0px)) + 52px) !important;
   right: max(14px, calc((100vw - 480px) / 2 + 14px)) !important;
   z-index: 16000 !important;
-  width: min(276px, calc(100vw - 28px));
+  width: min(312px, calc(100vw - 28px));
+  max-height: calc(100dvh - 80px);
   animation: popoverSlideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   transform-origin: top right;
   transition: opacity 0.18s cubic-bezier(0.16, 1, 0.3, 1), transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
@@ -8386,10 +8389,10 @@ body.theme-forest .bible-reader-overlay,
 
 .reader-settings-card {
   position: relative;
-  background: rgba(28, 28, 30, 0.95);
+  background: rgba(28, 28, 30, 0.96);
   backdrop-filter: blur(32px);
   -webkit-backdrop-filter: blur(32px);
-  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  border: 0.5px solid rgba(255, 255, 255, 0.15);
   border-radius: 18px;
   padding: 13px 14px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
@@ -8397,6 +8400,12 @@ body.theme-forest .bible-reader-overlay,
   flex-direction: column;
   gap: 11px;
   forced-color-adjust: none !important;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 
 /* 🎯 Aa 버튼을 가리키는 정교한 상단 말풍선 캐럿 */
@@ -8641,6 +8650,63 @@ body.theme-forest .bible-reader-overlay,
   font-variant-numeric: tabular-nums;
 }
 
+/* 🔤 한글 & 영문 글꼴 세그먼트 토글 */
+.font-ko-toggle .btn-segmented-pill {
+  font-size: 11px;
+  letter-spacing: -0.3px;
+  padding: 0 2px;
+}
+
+.font-en-toggle .btn-segmented-pill {
+  font-size: 10px;
+  letter-spacing: -0.25px;
+  padding: 0 2px;
+}
+
+/* 각 버튼의 서체 미리보기 (버튼명 자체가 해당 폰트로 렌더링) */
+.font-preview-gowun {
+  font-family: 'Gowun Batang', 'Nanum Myeongjo', Georgia, serif !important;
+}
+
+.font-preview-ridi {
+  font-family: 'RIDI Batang', 'RIDIBatang', 'Gowun Batang', serif !important;
+}
+
+.font-preview-myeongjo {
+  font-family: 'Nanum Myeongjo', 'Gowun Batang', serif !important;
+}
+
+.font-preview-pretendard {
+  font-family: 'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif !important;
+}
+
+.font-preview-charter {
+  font-family: 'Charter', 'Iowan Old Style', 'Georgia', serif !important;
+}
+
+.font-preview-georgia {
+  font-family: 'Georgia', 'Times New Roman', serif !important;
+}
+
+.font-preview-merriweather {
+  font-family: 'Merriweather', 'Georgia', serif !important;
+  font-size: 9.5px !important;
+}
+
+.font-preview-sans {
+  font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', sans-serif !important;
+}
+
+/* 액티브 버튼 골드 앰버 하이라이트 (Apple Books 프리미엄) */
+.font-ko-toggle .btn-segmented-pill.active,
+.font-en-toggle .btn-segmented-pill.active {
+  background: rgba(255, 255, 255, 0.22);
+  color: #FFFFFF !important;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  border: 0.5px solid rgba(245, 158, 11, 0.45);
+}
+
 /* 글자 크기 8단계 스텝퍼 및 레벨 트랙 (골드 앰버 도트 프리미엄 디자인) */
 .reader-fs-stepper-row {
   display: flex;
@@ -8836,7 +8902,7 @@ body.theme-forest .bible-reader-overlay,
 }
 
 .bible-verse-body {
-  font-family: 'Gowun Batang', 'Nanum Myeongjo', Georgia, serif;
+  font-family: var(--bible-font-ko, 'Gowun Batang', 'Nanum Myeongjo', Georgia, serif);
   font-size: var(--bible-reader-fs, 16px);
   line-height: 1.82;
   color: var(--theme-text, #F8FAFC) !important;
@@ -8880,7 +8946,7 @@ body.theme-forest .bible-reader-overlay,
   border-radius: 8px;
   background: rgba(0, 0, 0, 0.024);
   border: 1px solid rgba(0, 0, 0, 0.06);
-  font-family: -apple-system, BlinkMacSystemFont, 'Charter', 'Georgia', 'Iowan Old Style', 'Times New Roman', serif;
+  font-family: var(--bible-font-en, 'Charter', 'Georgia', 'Iowan Old Style', serif);
   font-size: calc(var(--bible-reader-fs, 16px) * 0.88);
   line-height: 1.68;
   letter-spacing: 0.01em;

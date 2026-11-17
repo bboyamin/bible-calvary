@@ -19,12 +19,13 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 
-  <!-- Fonts: Cinzel (클래식 에디토리얼 영문 타이틀), Maru Buri (마루부리), Pretendard (프리텐다드 서브), Gowun Batang (성경 본문), Noto Sans KR -->
+  <!-- Fonts: Cinzel (클래식 에디토리얼 영문 타이틀), Maru Buri (마루부리), Pretendard (프리텐다드 서브), Gowun Batang (성경 본문), Noto Sans KR, Nanum Myeongjo, Merriweather, RIDIBatang -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@400;700;800&family=Merriweather:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap"
     rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/RIDIBatang/RIDIBatang.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/MaruBuri/MaruBuri.css">
   <link rel="stylesheet"
     href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
@@ -47,7 +48,7 @@
         };
 
         // 🌟 사용자가 설정한 테마 색상으로 0초 즉시 고정 (다른 색이 0.0001초도 비치지 않음)
-        window.applyCriticalTheme = functio n (targetTheme) {
+        window.applyCriticalTheme = function (targetTheme) {
           var t = targetTheme || 'sepia';
           var bg = themeBgMap[t] || '#FAF8F5';
           var cs = (t === 'midnight') ? 'dark' : 'light';
@@ -55,7 +56,7 @@
           if (document.body) document.body.className = 'theme-' + t;
           var modal = document.getElementById('modalBibleReader');
           if (modal) {
-            ['midnight', 'sepia', 'paper', 'forest'].forEach(functi on (x) { modal.classList.remove('theme-' + x); });
+            ['midnight', 'sepia', 'paper', 'forest'].forEach(function (x) { modal.classList.remove('theme-' + x); });
             modal.classList.add('theme-' + t);
           }
           var shield = document.getElementById('criticalThemeShield');
@@ -64,7 +65,7 @@
             shield.id = 'criticalThemeShield';
             document.head.appendChild(shield);
           }
-          shield.textConten =
+          shield.textContent =
             ':root { color-scheme: ' + cs + ' !important; --theme-bg: ' + bg + ' !important; --bg-primary: ' + bg + ' !important; --reader-bg: ' + bg + ' !important; } ' +
             'html, body, .app-container, .app-content, #tab-bible, #modalBibleReader, .bible-reader-container, .bible-sub-toolbar { background-color: ' + bg + ' !important; } ' +
             '.header-symbol-img { width: 34px !important; height: 34px !important; min-width: 34px !important; min-height: 34px !important; max-width: 34px !important; max-height: 34px !important; transition: none !important; } ' +
@@ -74,8 +75,26 @@
         // 0초 즉시 실행
         window.applyCriticalTheme(theme);
 
+        // 🔤 글꼴 0초 즉각 렌더링 (저장된 한글/영문 폰트 즉시 주입)
+        var fontKo = localStorage.getItem('calvary_bible_font_ko') || 'gowun';
+        var fontEn = localStorage.getItem('calvary_bible_font_en') || 'charter';
+        var fontKoMap = {
+          gowun: "'Gowun Batang', 'Nanum Myeongjo', Georgia, serif",
+          ridi: "'RIDI Batang', 'RIDIBatang', 'Gowun Batang', serif",
+          myeongjo: "'Nanum Myeongjo', 'Gowun Batang', serif",
+          pretendard: "'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+        };
+        var fontEnMap = {
+          charter: "'Charter', 'Iowan Old Style', 'Georgia', serif",
+          georgia: "'Georgia', 'Times New Roman', serif",
+          merriweather: "'Merriweather', 'Georgia', serif",
+          sans: "-apple-system, BlinkMacSystemFont, 'Pretendard', system-ui, sans-serif"
+        };
+        document.documentElement.style.setProperty('--bible-font-ko', fontKoMap[fontKo] || fontKoMap.gowun);
+        document.documentElement.style.setProperty('--bible-font-en', fontEnMap[fontEn] || fontEnMap.charter);
+
         // body 생성 즉시 테마 클래스 동기화
-        var obs = new MutationObserver(functi on () {
+        var obs = new MutationObserver(function () {
           if (document.body) {
             document.body.className = 'theme-' + theme;
             obs.disconnect();
@@ -87,18 +106,19 @@
         var lastBook = localStorage.getItem('sb_book') || localStorage.getItem('calvary_last_book') || '로마서';
         var lastChapter = localStorage.getItem('sb_chapter') || localStorage.getItem('calvary_last_chapter') || '10';
         var unit = (lastBook === '시편') ? '편' : '장';
-        var headingText = lastBook + ' ' + lastChapter + uni    document.addEventListener('DOMContentLoaded', function () { 
+        var headingText = lastBook + ' ' + lastChapter + unit;
+        document.addEventListener('DOMContentLoaded', function () { 
           var titleEl = document.getElementById('bibleReaderBookTitle');
           var headingEl = document.getElementById('bibleReaderChapterHeading');
           if (titleEl && !titleEl.textContent.trim()) titleEl.textContent = headingText;
           if (headingEl && !headingEl.textContent.trim()) headingEl.textContent = headingText;
         });
       } catch (e) { }
-     })();
+    })();
   </script>
 
   <!-- Stylesheet (밝고 세련된 프리미엄 바이블 스타일) -->
-  <link rel="stylesheet" href="css/styles.css?v=429">
+  <link rel="stylesheet" href="css/styles.css?v=430">
 </head>
 
 <body>
@@ -288,7 +308,41 @@
                   </div>
                 </div>
 
-                <!-- 3. 말씀 낭독 목소리 (간결한 슬림 2단 세그먼트 스위치) -->
+                <!-- 3. 한글 글꼴 (전자책 4대 명품 서체) -->
+                <div class="reader-settings-group">
+                  <div class="reader-settings-title">
+                    <span>한글 글꼴</span>
+                  </div>
+                  <div class="reader-segmented-toggle font-ko-toggle" role="radiogroup" aria-label="한글 글꼴 선택">
+                    <button type="button" class="btn-segmented-pill font-preview-gowun active" data-font-ko="gowun"
+                      onclick="app.setBibleReaderFontKo('gowun', event)" role="radio" aria-checked="true">고운바탕</button>
+                    <button type="button" class="btn-segmented-pill font-preview-ridi" data-font-ko="ridi"
+                      onclick="app.setBibleReaderFontKo('ridi', event)" role="radio" aria-checked="false">리디바탕</button>
+                    <button type="button" class="btn-segmented-pill font-preview-myeongjo" data-font-ko="myeongjo"
+                      onclick="app.setBibleReaderFontKo('myeongjo', event)" role="radio" aria-checked="false">나눔명조</button>
+                    <button type="button" class="btn-segmented-pill font-preview-pretendard" data-font-ko="pretendard"
+                      onclick="app.setBibleReaderFontKo('pretendard', event)" role="radio" aria-checked="false">프리텐다드</button>
+                  </div>
+                </div>
+
+                <!-- 4. 영문 글꼴 (NIV 대조 및 영문 서체) -->
+                <div class="reader-settings-group">
+                  <div class="reader-settings-title">
+                    <span>영문 글꼴 (NIV)</span>
+                  </div>
+                  <div class="reader-segmented-toggle font-en-toggle" role="radiogroup" aria-label="영문 글꼴 선택">
+                    <button type="button" class="btn-segmented-pill font-preview-charter active" data-font-en="charter"
+                      onclick="app.setBibleReaderFontEn('charter', event)" role="radio" aria-checked="true">Charter</button>
+                    <button type="button" class="btn-segmented-pill font-preview-georgia" data-font-en="georgia"
+                      onclick="app.setBibleReaderFontEn('georgia', event)" role="radio" aria-checked="false">Georgia</button>
+                    <button type="button" class="btn-segmented-pill font-preview-merriweather" data-font-en="merriweather"
+                      onclick="app.setBibleReaderFontEn('merriweather', event)" role="radio" aria-checked="false">Merriweather</button>
+                    <button type="button" class="btn-segmented-pill font-preview-sans" data-font-en="sans"
+                      onclick="app.setBibleReaderFontEn('sans', event)" role="radio" aria-checked="false">산세리프</button>
+                  </div>
+                </div>
+
+                <!-- 5. 말씀 낭독 목소리 (간결한 슬림 2단 세그먼트 스위치) -->
                 <div class="reader-settings-group">
                   <div class="reader-settings-title">
                     <span>낭독 목소리</span>

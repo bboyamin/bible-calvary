@@ -120,12 +120,17 @@ class ShalomBibleApp {
     this.bibleNivDb = null;
     this.openedNivVerses = new Set();
     this.closedNivVerses = new Set();
+
+    // 🔤 맞춤 독서 글꼴 상태 (한글 기본: 고운바탕, 영문 기본: Charter)
+    this.readerFontKo = localStorage.getItem('calvary_bible_font_ko') || 'gowun';
+    this.readerFontEn = localStorage.getItem('calvary_bible_font_en') || 'charter';
   }
 
   // ----------------------------------------------------
   // 초기화
   // ----------------------------------------------------
   async init() {
+    this.applyBibleReaderFonts();
     this.syncBibleReaderSettingsUI();
     this.initTabbarDragGestures();
     this.initCommonBottomSheetGestures();
@@ -2757,6 +2762,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     // 저장된 폰트 크기 및 화면 테마 복원 (마지막 선택 테마 100% 영구 복원)
     const savedFs = localStorage.getItem('calvary_bible_reader_fs') || '16';
     document.documentElement.style.setProperty('--bible-reader-fs', `${savedFs}px`);
+    this.applyBibleReaderFonts();
     let savedTheme = localStorage.getItem('calvary_bible_theme') || localStorage.getItem('calvary_bible_reader_theme') || 'sepia';
     if (!['midnight', 'sepia', 'paper', 'forest'].includes(savedTheme)) savedTheme = 'sepia';
     const targetClass = `theme-${savedTheme}`;
@@ -3475,7 +3481,99 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       btnOn.classList.toggle('active', isNiv);
       btnOn.setAttribute('aria-checked', isNiv ? 'true' : 'false');
     }
+
+    // 🔤 한글 글꼴 세그먼트 토글 동기화
+    const currentFontKo = this.readerFontKo || localStorage.getItem('calvary_bible_font_ko') || 'gowun';
+    document.querySelectorAll('.font-ko-toggle .btn-segmented-pill').forEach(btn => {
+      const isActive = btn.dataset.fontKo === currentFontKo;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+    });
+
+    // 🔤 영문 글꼴 세그먼트 토글 동기화
+    const currentFontEn = this.readerFontEn || localStorage.getItem('calvary_bible_font_en') || 'charter';
+    document.querySelectorAll('.font-en-toggle .btn-segmented-pill').forEach(btn => {
+      const isActive = btn.dataset.fontEn === currentFontEn;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+    });
+
     this.syncNivSubToolbarButton();
+  }
+
+  getBibleFontKoFamily(fontKey) {
+    const map = {
+      gowun: "'Gowun Batang', 'Nanum Myeongjo', Georgia, serif",
+      ridi: "'RIDI Batang', 'RIDIBatang', 'Gowun Batang', serif",
+      myeongjo: "'Nanum Myeongjo', 'Gowun Batang', serif",
+      pretendard: "'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, sans-serif"
+    };
+    return map[fontKey] || map.gowun;
+  }
+
+  getBibleFontEnFamily(fontKey) {
+    const map = {
+      charter: "'Charter', 'Iowan Old Style', 'Georgia', serif",
+      georgia: "'Georgia', 'Times New Roman', serif",
+      merriweather: "'Merriweather', 'Georgia', serif",
+      sans: "-apple-system, BlinkMacSystemFont, 'Pretendard', system-ui, sans-serif"
+    };
+    return map[fontKey] || map.charter;
+  }
+
+  applyBibleReaderFonts() {
+    const koKey = this.readerFontKo || localStorage.getItem('calvary_bible_font_ko') || 'gowun';
+    const enKey = this.readerFontEn || localStorage.getItem('calvary_bible_font_en') || 'charter';
+    const koFamily = this.getBibleFontKoFamily(koKey);
+    const enFamily = this.getBibleFontEnFamily(enKey);
+    document.documentElement.style.setProperty('--bible-font-ko', koFamily);
+    document.documentElement.style.setProperty('--bible-font-en', enFamily);
+  }
+
+  setBibleReaderFontKo(fontKey, e) {
+    this.triggerHapticFeedback('light');
+    if (e) {
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+    }
+    this._suppressScrollClose = true;
+    const validFonts = ['gowun', 'ridi', 'myeongjo', 'pretendard'];
+    if (!validFonts.includes(fontKey)) fontKey = 'gowun';
+    this.readerFontKo = fontKey;
+    localStorage.setItem('calvary_bible_font_ko', fontKey);
+    this.applyBibleReaderFonts();
+    this.syncBibleReaderSettingsUI();
+    const names = {
+      gowun: '고운바탕 (기본)',
+      ridi: '리디바탕 (전자책 표준)',
+      myeongjo: '나눔명조',
+      pretendard: '프리텐다드 (고딕)'
+    };
+    this.showToast(`한글 글꼴: ${names[fontKey] || fontKey}`);
+    setTimeout(() => { this._suppressScrollClose = false; }, 400);
+  }
+
+  setBibleReaderFontEn(fontKey, e) {
+    this.triggerHapticFeedback('light');
+    if (e) {
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+    }
+    this._suppressScrollClose = true;
+    const validFonts = ['charter', 'georgia', 'merriweather', 'sans'];
+    if (!validFonts.includes(fontKey)) fontKey = 'charter';
+    this.readerFontEn = fontKey;
+    localStorage.setItem('calvary_bible_font_en', fontKey);
+    this.applyBibleReaderFonts();
+    this.syncBibleReaderSettingsUI();
+    const names = {
+      charter: 'Charter (기본)',
+      georgia: 'Georgia',
+      merriweather: 'Merriweather',
+      sans: '산세리프 (System)'
+    };
+    this.showToast(`영문 글꼴: ${names[fontKey] || fontKey}`);
+    setTimeout(() => { this._suppressScrollClose = false; }, 400);
   }
 
   setBibleTtsGender(gender, e) {
@@ -5081,11 +5179,22 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (!this.selectedVerseData) return;
     const { book, chapter, verse, text } = this.selectedVerseData;
     const unit = this.getBibleChapterUnit(book);
-    const copyStr = `${book} ${chapter}${unit} ${verse}절\n"${text}"`;
+
+    // 영어 성경(NIV) 대조가 열려 있는지 확인하여 보이는 그대로 복사
+    const isNivShowing = this.isVerseNivOpen(book, chapter, verse);
+    const nivText = isNivShowing ? this.getNivVerseText(book, chapter, verse) : '';
+
+    let copyStr = `"${text}"`;
+    if (isNivShowing && nivText) {
+      copyStr += `\n\n[NIV]\n${nivText}\n\n— ${book} ${chapter}${unit} ${verse}절 —`;
+    } else {
+      copyStr += `\n— ${book} ${chapter}${unit} ${verse}절 —`;
+    }
+
     const msg = `${book} ${chapter}${unit} ${verse}절 말씀이 클립보드에 복사되었습니다.`;
     this.showToast(msg);
-    this.executeCopyText(copyStr);
-    this.triggerHapticFeedback(false);
+    this.copyToClipboard(copyStr);
+    this.triggerHapticFeedback('light');
     this.clearVerseSelection();
   }
 
@@ -5094,12 +5203,23 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (!this.selectedVerseData) return;
     const { book, chapter, verse, text } = this.selectedVerseData;
     const unit = this.getBibleChapterUnit(book);
-    const shareText = `"${text}"\n— ${book} ${chapter}${unit} ${verse}절 —`;
+
+    // 🌟 영어 성경(NIV) 대조가 열려 있는지 확인하여 화면에 보이는 그대로 함께 공유
+    const isNivShowing = this.isVerseNivOpen(book, chapter, verse);
+    const nivText = isNivShowing ? this.getNivVerseText(book, chapter, verse) : '';
+
+    let shareText = `"${text}"`;
+    if (isNivShowing && nivText) {
+      shareText += `\n\n[NIV]\n${nivText}\n\n— ${book} ${chapter}${unit} ${verse}절 —`;
+    } else {
+      shareText += `\n— ${book} ${chapter}${unit} ${verse}절 —`;
+    }
 
     if (navigator.share) {
       try {
+        // 🌟 title을 함께 전달하면 iMessage, 카카오톡 등 메시지 앱에서 제목이 첫 줄에 중복 삽입되므로,
+        // 오직 화면에 보이는 본문과 출처가 정갈하게 담긴 text만 단독 전달하여 중복을 원천 방지합니다.
         await navigator.share({
-          title: `${book} ${chapter}${unit} ${verse}절`,
           text: shareText
         });
         this.clearVerseSelection();
@@ -5108,7 +5228,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
         if (err.name === 'AbortError') return;
       }
     }
-    this.copyToClipboard(shareText, `${book} ${chapter}${unit} ${verse}절 말씀이 클립보드에 복사되었습니다.`);
+    await this.copyToClipboard(shareText, `${book} ${chapter}${unit} ${verse}절 말씀이 클립보드에 복사되었습니다.`);
     this.clearVerseSelection();
   }
 
