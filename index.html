@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-title" content="갈보리바이블">
 
   <!-- Icons & Manifest -->
-  <link rel="manifest" href="manifest.json?v=469">
+  <link rel="manifest" href="manifest.json?v=470">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 
@@ -118,7 +118,7 @@
   </script>
 
   <!-- Stylesheet (밝고 세련된 프리미엄 바이블 스타일) -->
-  <link rel="stylesheet" href="css/styles.css?v=469">
+  <link rel="stylesheet" href="css/styles.css?v=470">
 </head>
 
 <body>
@@ -385,6 +385,19 @@
                     <button type="button" class="btn-segmented-pill active" id="btnNivToggleOn"
                       onclick="app.setBibleNivMode(true, event)">한·영 대조 (NIV)</button>
                   </div>
+                </div>
+
+                <!-- 6. 📖 전체 메뉴 기능 안내 및 홈 화면 앱 추가 가이드 -->
+                <div class="reader-settings-group" style="padding-top: 10px; margin-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.08);">
+                  <button type="button" class="btn-settings-open-guide"
+                    onclick="app.openWelcomeIntro(); app.closeBibleReaderSettingsPopover();">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="10"></circle>
+                      <line x1="12" y1="16" x2="12" y2="12"></line>
+                      <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <span>이용 안내 & 홈 화면 바로가기</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -1477,6 +1490,136 @@
     </div>
   </div>
 
+  <!-- ================= 8. 처음 접속 사용자 웰컴 인트로 & 전체 메뉴 안내 모달 ================= -->
+  <div id="modalWelcomeIntro" class="modal-overlay hidden"
+    onclick="if(event.target===this) app.closeWelcomeIntro(false)">
+    <div class="welcome-intro-card" role="dialog" aria-modal="true" aria-labelledby="welcomeIntroTitle">
+      <!-- 헤더 -->
+      <div class="welcome-intro-header">
+        <div class="welcome-header-emblem">
+          <img src="assets/calvary_emblem_logo.png" alt="갈보리 교회 엠블럼">
+        </div>
+        <div class="welcome-header-titles">
+          <h3 class="welcome-header-title" id="welcomeIntroTitle">갈보리바이블 이용 안내</h3>
+          <p class="welcome-header-sub">말씀과 찬양으로 채워지는 은혜로운 하루</p>
+        </div>
+        <button type="button" class="welcome-btn-close" onclick="app.closeWelcomeIntro(false)" title="닫기" aria-label="닫기">✕</button>
+      </div>
+
+      <!-- 세그먼트 탭 -->
+      <div class="welcome-tab-bar" role="tablist">
+        <button type="button" class="btn-welcome-tab active" id="btnWelcomeTabFeatures"
+          onclick="app.switchWelcomeIntroTab('features')" role="tab" aria-selected="true">
+          <span>📖 메뉴별 기능 안내</span>
+        </button>
+        <button type="button" class="btn-welcome-tab" id="btnWelcomeTabInstall"
+          onclick="app.switchWelcomeIntroTab('install')" role="tab" aria-selected="false">
+          <span>📱 홈 화면 바로가기</span>
+        </button>
+      </div>
+
+      <!-- 본문 -->
+      <div class="welcome-intro-body">
+        <!-- 탭 1: 메뉴별 기능 안내 패널 -->
+        <div id="welcomePanelFeatures" class="welcome-panel-content">
+          <div class="welcome-feature-list">
+            <!-- 1) 성경 -->
+            <div class="welcome-feature-item">
+              <div class="welcome-feature-icon">📖</div>
+              <div class="welcome-feature-text">
+                <h4>성경 <span class="welcome-tag">개역개정 & NIV 대조</span></h4>
+                <p>성경 66권 전체 완독, 한·영 성경 대조, 실시간 남녀 목사님 음성 낭독 및 장 전체 연속 듣기를 지원합니다.</p>
+              </div>
+            </div>
+
+            <!-- 2) 말씀카드 -->
+            <div class="welcome-feature-item">
+              <div class="welcome-feature-icon">🎴</div>
+              <div class="welcome-feature-text">
+                <h4>말씀카드 <span class="welcome-tag">매일의 은혜</span></h4>
+                <p>마음을 울리는 감성 말씀카드를 감상하고 내 앨범에 다운로드하거나 소중한 이웃과 소셜 공유할 수 있습니다.</p>
+              </div>
+            </div>
+
+            <!-- 3) 말씀묵상 -->
+            <div class="welcome-feature-item">
+              <div class="welcome-feature-icon">🌿</div>
+              <div class="welcome-feature-text">
+                <h4>말씀묵상 <span class="welcome-tag">AI 묵상 & 기도</span></h4>
+                <p>오늘의 성경 구절에 맞춘 AI 묵상 도우미와 함께 하루를 여는 감사의 기도와 깊은 영적 통찰을 나눕니다.</p>
+              </div>
+            </div>
+
+            <!-- 4) 찬송가 -->
+            <div class="welcome-feature-item">
+              <div class="welcome-feature-icon">🎵</div>
+              <div class="welcome-feature-text">
+                <h4>새찬송가 <span class="welcome-tag">645장 전곡 수록</span></h4>
+                <p>전곡 가사와 고화질 악보를 제공하며, 두 손가락 핀치 줌(확대/축소)으로 원하는 크기로 편안하게 찬양합니다.</p>
+              </div>
+            </div>
+
+            <!-- 5) 보관함 -->
+            <div class="welcome-feature-item">
+              <div class="welcome-feature-icon">🗂️</div>
+              <div class="welcome-feature-text">
+                <h4>보관함 <span class="welcome-tag">은혜 모아보기</span></h4>
+                <p>은혜받은 성경 구절, 말씀카드, 찬송가를 카테고리별로 정갈하게 모아 언제든 다시 열어볼 수 있습니다.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 탭 2: 홈 화면 바로가기 (앱 설치) 패널 -->
+        <div id="welcomePanelInstall" class="welcome-panel-content hidden">
+          <div class="welcome-install-intro">
+            <p>스마트폰 홈 화면에 바로가기를 추가하면 앱스토어 설치 없이 정식 앱처럼 빠르고 쾌적하게 실행됩니다.</p>
+          </div>
+
+          <!-- 아이폰 가이드 -->
+          <div class="welcome-os-guide">
+            <div class="welcome-os-header">
+              <span class="welcome-os-badge apple">iPhone</span>
+              <span>아이폰 (Safari 사파리)</span>
+            </div>
+            <ol class="welcome-steps-ol">
+              <li>사파리 브라우저 하단 중앙의 <strong>[공유 버튼 (↑)]</strong>을 터치합니다.</li>
+              <li>공유 시트 메뉴를 아래로 스크롤하여 <strong>[홈 화면에 추가 (+)]</strong>를 선택합니다.</li>
+              <li>우측 상단 <strong>[추가]</strong>를 누르면 홈 화면에 갈보리바이블 아이콘이 생성됩니다.</li>
+            </ol>
+            <div class="welcome-tip-box">
+              💡 <strong>아이폰 꿀팁</strong>: 측면 물리 무음 스위치가 켜져 있어도 말씀 낭독 소리가 스피커로 또렷하게 나옵니다.
+            </div>
+          </div>
+
+          <!-- 안드로이드 가이드 -->
+          <div class="welcome-os-guide">
+            <div class="welcome-os-header">
+              <span class="welcome-os-badge android">Android</span>
+              <span>안드로이드폰 (크롬 / 삼성인터넷)</span>
+            </div>
+            <ol class="welcome-steps-ol">
+              <li>브라우저 우측 상단의 <strong>[더보기 메뉴 (⋮)]</strong>를 터치합니다.</li>
+              <li>메뉴에서 <strong>[앱 설치]</strong> 또는 <strong>[홈 화면에 추가]</strong>를 누릅니다.</li>
+              <li>설치 확인 팝업에서 <strong>[설치/추가]</strong>를 누르면 즉시 앱이 등록됩니다.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <!-- 푸터 -->
+      <div class="welcome-intro-footer">
+        <label class="welcome-dont-show-row" for="chkWelcomeDontShowAgain">
+          <input type="checkbox" id="chkWelcomeDontShowAgain">
+          <span>다시 보지 않기</span>
+        </label>
+        <button type="button" class="btn-welcome-start" onclick="app.closeWelcomeIntro(true)">
+          갈보리바이블 시작하기
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 컨테이너 (성가대앱 원본) -->
   <div id="toastContainer" class="toast-container"></div>
 
@@ -1484,7 +1627,7 @@
 
   <!-- Scripts -->
   <script src="js/bible-reels-data.js?v=412"></script>
-  <script src="js/app.js?v=469"></script>
+  <script src="js/app.js?v=470"></script>
 </body>
 
 </html>

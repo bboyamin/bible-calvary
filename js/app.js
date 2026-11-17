@@ -205,6 +205,11 @@ class ShalomBibleApp {
     // 🌊 성가대앱 100% 동일: 스크롤 다운 시 하단 메뉴 자동 숨김, 스크롤 업 시 복원
     this.initGlobalScrollNav();
 
+    // ✨ 처음 접속 사용자 웰컴 인트로 안내 모달 팝업
+    setTimeout(() => {
+      this.checkWelcomeIntroPrompt();
+    }, 600);
+
     console.log('갈보리 바이블 코어 엔진 로드 완료.');
   }
 
@@ -1337,6 +1342,73 @@ class ShalomBibleApp {
   closeInstallPrompt() {
     const modal = document.getElementById('modalPwaInstallGuide');
     if (modal) modal.classList.add('hidden');
+  }
+
+  // ----------------------------------------------------
+  // ✨ 처음 접속 사용자 웰컴 인트로 & 전체 메뉴 안내 모달
+  // ----------------------------------------------------
+  checkWelcomeIntroPrompt() {
+    try {
+      const seen = localStorage.getItem('calvary_welcome_guide_seen');
+      if (!seen) {
+        this.openWelcomeIntro('features');
+      }
+    } catch (e) {}
+  }
+
+  openWelcomeIntro(defaultTab = 'features') {
+    this.triggerHapticFeedback('light');
+    const modal = document.getElementById('modalWelcomeIntro');
+    if (modal) {
+      this.switchWelcomeIntroTab(defaultTab);
+      modal.classList.remove('hidden');
+    }
+  }
+
+  closeWelcomeIntro(saveSeen = false) {
+    this.triggerHapticFeedback('light');
+    const modal = document.getElementById('modalWelcomeIntro');
+    if (modal) {
+      modal.classList.add('hidden');
+    }
+    const chk = document.getElementById('chkWelcomeDontShowAgain');
+    if (saveSeen || (chk && chk.checked)) {
+      try {
+        localStorage.setItem('calvary_welcome_guide_seen', 'true');
+      } catch (e) {}
+    }
+  }
+
+  switchWelcomeIntroTab(tabName) {
+    this.triggerHapticFeedback('light');
+    const btnFeatures = document.getElementById('btnWelcomeTabFeatures');
+    const btnInstall = document.getElementById('btnWelcomeTabInstall');
+    const panelFeatures = document.getElementById('welcomePanelFeatures');
+    const panelInstall = document.getElementById('welcomePanelInstall');
+
+    if (tabName === 'install') {
+      if (btnFeatures) {
+        btnFeatures.classList.remove('active');
+        btnFeatures.setAttribute('aria-selected', 'false');
+      }
+      if (btnInstall) {
+        btnInstall.classList.add('active');
+        btnInstall.setAttribute('aria-selected', 'true');
+      }
+      if (panelFeatures) panelFeatures.classList.add('hidden');
+      if (panelInstall) panelInstall.classList.remove('hidden');
+    } else {
+      if (btnFeatures) {
+        btnFeatures.classList.add('active');
+        btnFeatures.setAttribute('aria-selected', 'true');
+      }
+      if (btnInstall) {
+        btnInstall.classList.remove('active');
+        btnInstall.setAttribute('aria-selected', 'false');
+      }
+      if (panelFeatures) panelFeatures.classList.remove('hidden');
+      if (panelInstall) panelInstall.classList.add('hidden');
+    }
   }
 
   // ----------------------------------------------------
