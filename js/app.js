@@ -168,6 +168,9 @@ class ShalomBibleApp {
       await Promise.allSettled(initLoads);
     } catch (e) {}
 
+    // 보관함 기존 데이터 분리 마이그레이션 (성경말씀, 말씀카드, 찬송가)
+    this.migrateLegacySavedData();
+
     // 초기 화면 렌더링
     this.renderHymnList();
     this.initHymnScrollListener();
@@ -1158,7 +1161,6 @@ class ShalomBibleApp {
 
     // 3. 상단 뱃지 및 보관함 탭 실시간 동기화
     this.updateHymnSavedHeaderCount();
-    this.updateBibleReaderSavedBadge();
     if (this.currentTab === 'saved') {
       this.renderSavedTabList();
     }
@@ -1448,79 +1450,194 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   // 보관함 탭 렌더링
   // ----------------------------------------------------
   setSavedTabFilter(filter = 'all') {
+    this.triggerHapticFeedback('light');
     this.currentSavedFilter = filter;
-    document.querySelectorAll('#tab-saved .bible-theme-chip').forEach(c => c.classList.remove('active'));
-    const targetChip = document.getElementById(`chipSaved${filter.charAt(0).toUpperCase() + filter.slice(1)}`);
-    if (targetChip) targetChip.classList.add('active');
+    document.querySelectorAll('#tab-saved .saved-segment-btn').forEach(btn => btn.classList.remove('active'));
+    const btnMap = {
+      all: 'segSavedAll',
+      verse: 'segSavedVerse',
+      card: 'segSavedCard',
+      hymn: 'segSavedHymn'
+    };
+    const targetBtn = document.getElementById(btnMap[filter]);
+    if (targetBtn) targetBtn.classList.add('active');
     this.renderSavedTabList();
   }
 
-  renderSavedTabList() {
+  async renderSavedTabList() {
     const listEl = document.getElementById('savedTabListContainer');
-    const countBadge = document.getElementById('savedTabCountBadge');
+    const totalBadge = document.getElementById('savedTabCountBadge');
     if (!listEl) return;
 
     const filter = this.currentSavedFilter || 'all';
-    const savedRefs = this.getSavedBibleRefs();
-    const savedMeta = this.getSavedBibleMeta();
-    const savedHymnNums = this.getSavedHymnNums();
+    const savedVerses = this.getSavedVerseRefs();
+    const savedCards = this.getSavedCardRefs();
+    const savedHymns = this.getSavedHymnNums();
 
-    const totalCount = savedRefs.length + savedHymnNums.length;
-    if (countBadge) countBadge.textContent = `${totalCount}개`;
+    const verseCount = savedVerses.length;
+    const cardCount = savedCards.length;
+    const hymnCount = savedHymns.length;
+    const totalCount = verseCount + cardCount + hymnCount;
 
-    const bibleCount = savedRefs.length;
-    const hymnCount = savedHymnNums.length;
+    // 상단 및 세그먼트 카운트 뱃지 동기화
+    if (totalBadge) totalBadge.textContent = `전체 ${totalCount}`;
+    const badgeAll = document.getElementById('segBadgeAll');
+    const badgeVerse = document.getElementById('segBadgeVerse');
+    const badgeCard = document.getElementById('segBadgeCard');
+    const badgeHymn = document.getElementById('segBadgeHymn');
+    if (badgeAll) badgeAll.textContent = String(totalCount);
+    if (badgeVerse) badgeVerse.textContent = String(verseCount);
+    if (badgeCard) badgeCard.textContent = String(cardCount);
+    if (badgeHymn) badgeHymn.textContent = String(hymnCount);
 
-    const chipAll = document.getElementById('chipSavedAll');
-    const chipBible = document.getElementById('chipSavedBible');
-    const chipHymn = document.getElementById('chipSavedHymn');
-    if (chipAll) chipAll.textContent = `전체 (${totalCount})`;
-    if (chipBible) chipBible.textContent = `말씀 (${bibleCount})`;
-    if (chipHymn) chipHymn.textContent = `찬송가 (${hymnCount})`;
+    let activeCount = 0;
+    if (filter === 'all') activeCount = totalCount;
+    else if (filter === 'verse') activeCount = verseCount;
+    else if (filter === 'card') activeCount = cardCount;
+    else if (filter === 'hymn') activeCount = hymnCount;
 
-    let showBible = (filter === 'all' || filter === 'bible');
-    let showHymn = (filter === 'all' || filter === 'hymn');
+    if (activeCount === 0) {
+      let emptyMsg = '';
+      let btnLabel = '';
+      let btnAction = '';
+      if (filter === 'verse') {
+        emptyMsg = '보관된 성경말씀이 없습니다.<br>성경통독에서 마음에 와닿는 구절을 터치하여 <strong>[보관]</strong>해 보세요.';
+        btnLabel = '성경 읽으러 가기';
+        btnAction = "app.switchTab('bible')";
+      } else if (filter === 'card') {
+        emptyMsg = '보관된 말씀카드가 없습니다.<br>말씀카드에서 <strong>[아멘 · 보관]</strong>을 눌러 은혜를 모아보세요.';
+        btnLabel = '말씀카드 둘러보기';
+        btnAction = "app.openBibleReelsModal('ALL')";
+      } else if (filter === 'hymn') {
+        emptyMsg = '보관된 찬송가가 없습니다.<br>새찬송가 목록이나 악보에서 <strong>북마크 아이콘</strong>을 눌러보세요.';
+        btnLabel = '새찬송가 보러 가기';
+        btnAction = "app.switchTab('hymn')";
+      } else {
+        emptyMsg = '보관함이 비어 있습니다.<br>은혜로운 말씀 구절과 카드, 즐겨 부르는 찬양을 보관해 보세요.';
+        btnLabel = '성경 읽으러 가기';
+        btnAction = "app.switchTab('bible')";
+      }
 
-    let visibleCount = 0;
-    if (showBible) visibleCount += bibleCount;
-    if (showHymn) visibleCount += hymnCount;
-
-    if (visibleCount === 0) {
-      const msg = filter === 'bible' ? '보관된 말씀이 없습니다.<br>성경을 읽다가 마음에 닿는 구절을 책갈피로 보관해 보세요.' :
-                  filter === 'hymn' ? '보관된 찬송가가 없습니다.<br>새찬송가 목록에서 즐겨 부르는 찬송의 책갈피 아이콘을 눌러 보관해 보세요.' :
-                  '보관된 말씀과 찬송가가 없습니다.<br>은혜로운 말씀과 즐겨 부르는 찬양을 보관해 보세요.';
       listEl.innerHTML = `
-        <div style="padding: 60px 20px; text-align: center; color: var(--text-muted);">
+        <div style="padding: 55px 20px; text-align: center; color: var(--text-muted);">
           <div style="font-size: 38px; margin-bottom: 12px;">🔖</div>
-          <p style="font-size: 15.5px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">보관함이 비어 있습니다</p>
-          <p style="font-size: 13px; line-height: 1.6; color: var(--text-secondary);">${msg}</p>
+          <p style="font-size: 15.5px; font-weight: 800; color: var(--text-primary, #10323B); margin-bottom: 6px;">보관된 항목이 없습니다</p>
+          <p style="font-size: 13px; line-height: 1.6; color: var(--text-secondary, #5C7076); margin-bottom: 18px;">${emptyMsg}</p>
+          <button type="button" class="btn-theme-select active" style="margin: 0 auto; padding: 8px 18px; font-size: 13px; border-radius: 9999px; cursor: pointer;" onclick="${btnAction}">
+            <span>${btnLabel}</span>
+          </button>
         </div>
       `;
       return;
     }
 
+    // 성경 전체 데이터베이스 로드 보장 (구절 본문 표시용)
+    if ((filter === 'all' || filter === 'verse') && verseCount > 0 && !this.bibleFullDb) {
+      try { await this.loadBibleFullDb(); } catch (e) {}
+    }
+
     let html = '';
 
-    // 찬송가 보관 목록 렌더링
-    if (showHymn && hymnCount > 0) {
-      const hymnCards = savedHymnNums.map(num => {
+    // 1) 📖 성경말씀 카드 렌더러
+    const renderVerseCards = () => {
+      return savedVerses.map(ref => {
+        const parsed = this.parseBibleReference(ref);
+        let text = '';
+        let displayRef = ref;
+        let bookName = '성경';
+        let unit = '장';
+        if (parsed) {
+          bookName = parsed.book;
+          unit = this.getBibleChapterUnit(parsed.book);
+          displayRef = `${parsed.book} ${parsed.chapter}${unit} ${parsed.start}절`;
+          if (this.bibleFullDb && this.bibleFullDb[parsed.book] && this.bibleFullDb[parsed.book][parsed.chapter - 1]) {
+            text = this.bibleFullDb[parsed.book][parsed.chapter - 1][parsed.start - 1] || '';
+          }
+        }
+        if (!text) {
+          const reelItem = (window.BIBLE_REELS_DATA || []).find(r => r.ref === ref);
+          if (reelItem) text = reelItem.text;
+        }
+        const b = parsed ? parsed.book : '시편';
+        const ch = parsed ? parsed.chapter : 1;
+        const vs = parsed ? parsed.start : 1;
+        const safeRef = ref.replace(/'/g, "\\'");
+
+        return `
+          <div class="saved-card-item" onclick="app.openBibleReaderFromSaved('${b}', ${ch}, ${vs})">
+            <div class="saved-card-top">
+              <div class="saved-tag-group">
+                <span class="saved-type-pill type-verse">📖 말씀</span>
+                <span class="saved-card-title">${displayRef}</span>
+              </div>
+              <button type="button" class="btn-saved-delete" onclick="event.stopPropagation(); app.removeVerseBookmark('${safeRef}')" title="보관 해제" aria-label="보관 해제">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
+            <div class="saved-card-content">${text ? `"${text}"` : '성경 본문으로 이동하여 읽기'}</div>
+            <div class="saved-card-footer">
+              <span class="saved-card-meta">${bookName} ${ch}${unit}</span>
+              <span class="saved-card-action-hint">
+                본문 읽기
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    // 2) ✨ 말씀카드 렌더러
+    const renderCardCards = () => {
+      const pool = window.BIBLE_REELS_DATA || [];
+      return savedCards.map(ref => {
+        const item = pool.find(r => r.ref === ref) || { ref, text: '은혜로운 말씀 카드입니다.', themeLabel: '말씀' };
+        const safeRef = ref.replace(/'/g, "\\'");
+        return `
+          <div class="saved-card-item" onclick="app.openBibleReelByRef('${safeRef}')">
+            <div class="saved-card-top">
+              <div class="saved-tag-group">
+                <span class="saved-type-pill type-card">✨ 카드</span>
+                <span class="saved-card-title">${item.themeLabel || '은혜'} · ${item.ref}</span>
+              </div>
+              <button type="button" class="btn-saved-delete" onclick="event.stopPropagation(); app.removeCardBookmark('${safeRef}')" title="보관 해제" aria-label="보관 해제">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
+            <div class="saved-card-content">"${item.text}"</div>
+            ${item.meditation ? `<div class="saved-card-meditation">💭 ${item.meditation}</div>` : ''}
+            <div class="saved-card-footer">
+              <span class="saved-card-meta">${item.author || '개역개정'}</span>
+              <span class="saved-card-action-hint">
+                카드 묵상
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    // 3) 🎵 찬송가 렌더러
+    const renderHymnCards = () => {
+      return savedHymns.map(num => {
         const h = Array.isArray(this.hymnsData) ? this.hymnsData.find(item => item.num === num) : null;
         const title = h ? h.title : '';
         const cat = h ? (h.cat || '찬송') : '찬송';
         return `
-          <div class="saved-tab-card saved-tab-hymn-card" onclick="app.openHymnPlayer(${num})">
-            <div class="saved-tab-card-top">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span class="saved-tab-hymn-badge">새찬송가 ${num}장</span>
-                <span class="saved-tab-hymn-title">${title}</span>
+          <div class="saved-card-item" onclick="app.openHymnPlayer(${num})">
+            <div class="saved-card-top">
+              <div class="saved-tag-group">
+                <span class="saved-type-pill type-hymn">🎵 찬송가</span>
+                <span class="saved-card-title">새찬송가 ${num}장 · ${title}</span>
               </div>
-              <button type="button" class="btn-saved-tab-del" onclick="event.stopPropagation(); app.toggleHymnSave(${num})" title="보관 해제">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              <button type="button" class="btn-saved-delete" onclick="event.stopPropagation(); app.toggleHymnSave(${num})" title="보관 해제" aria-label="보관 해제">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
               </button>
             </div>
-            <div class="saved-tab-hymn-bottom" style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
-              <span class="saved-tab-meta" style="font-size: 12px; color: var(--text-secondary);">${cat}</span>
-              <span style="font-size: 11.5px; color: #D6A57C; font-weight: 700; display: flex; align-items: center; gap: 4px;">
+            <div class="saved-card-footer" style="margin-top: 3px;">
+              <span class="saved-card-meta">${cat}</span>
+              <span class="saved-card-action-hint">
                 악보 보기
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </span>
@@ -1528,47 +1645,74 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
           </div>
         `;
       }).join('');
-      html += hymnCards;
-    }
+    };
 
-    // 말씀 책갈피 목록 렌더링
-    if (showBible && bibleCount > 0) {
-      const bibleCards = savedRefs.map(ref => {
-        const meta = savedMeta[ref] || {};
-        const book = meta.book || ref.split(' ')[0] || '시편';
-        const chapter = meta.chapter || 1;
-        const text = meta.text || '';
-        return `
-          <div class="saved-tab-card" onclick="app.openBibleReaderFromSaved('${book}', ${chapter})">
-            <div class="saved-tab-card-top">
-              <span class="saved-tab-ref">${ref}</span>
-              <button type="button" class="btn-saved-tab-del" onclick="event.stopPropagation(); app.removeBibleBookmark('${ref}')" title="삭제">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-              </button>
-            </div>
-            <div class="saved-tab-text">"${text}"</div>
-          </div>
-        `;
-      }).join('');
-      html += bibleCards;
+    if (filter === 'all') {
+      if (verseCount > 0) {
+        html += `<div class="saved-section-divider">📖 성경말씀 (${verseCount})</div>`;
+        html += renderVerseCards();
+      }
+      if (cardCount > 0) {
+        html += `<div class="saved-section-divider">✨ 말씀카드 (${cardCount})</div>`;
+        html += renderCardCards();
+      }
+      if (hymnCount > 0) {
+        html += `<div class="saved-section-divider">🎵 새찬송가 (${hymnCount})</div>`;
+        html += renderHymnCards();
+      }
+    } else if (filter === 'verse') {
+      html = renderVerseCards();
+    } else if (filter === 'card') {
+      html = renderCardCards();
+    } else if (filter === 'hymn') {
+      html = renderHymnCards();
     }
 
     listEl.innerHTML = html;
   }
 
-  openBibleReaderFromSaved(book, chapter) {
+  openBibleReaderFromSaved(book, chapter, verse = 1) {
     this.switchTab('bible');
-    this.openBibleReader(book, chapter);
+    this.openBibleReader(book, chapter, verse, null, true);
   }
 
-  removeBibleBookmark(ref) {
-    let refs = this.getSavedBibleRefs().filter(r => r !== ref);
-    this.saveBibleRefs(refs);
-    let meta = this.getSavedBibleMeta();
+  openBibleReelByRef(ref) {
+    this.triggerHapticFeedback('light');
+    this.openBibleReelsModal('saved');
+    setTimeout(() => {
+      const track = document.getElementById('bibleReelsTrack');
+      if (!track) return;
+      const slides = track.querySelectorAll('.bible-reel-slide');
+      for (let i = 0; i < slides.length; i++) {
+        if (slides[i].dataset.ref === ref) {
+          track.scrollTop = i * track.clientHeight;
+          break;
+        }
+      }
+    }, 120);
+  }
+
+  removeVerseBookmark(ref) {
+    this.triggerHapticFeedback('light');
+    let list = this.getSavedVerseRefs().filter(r => r !== ref);
+    this.saveVerseRefs(list);
+    let meta = this.getSavedVerseMeta();
     delete meta[ref];
-    this.saveBibleMeta(meta);
+    this.saveVerseMeta(meta);
     this.renderSavedTabList();
-    this.showToast(`[${ref}] 보관함에서 삭제되었습니다.`);
+    this.syncSelectedVerseSaveButton();
+    this.showToast(`[${ref}] 성경말씀 보관이 해제되었습니다.`);
+  }
+
+  removeCardBookmark(ref) {
+    this.triggerHapticFeedback('light');
+    let list = this.getSavedCardRefs().filter(r => r !== ref);
+    this.saveCardRefs(list);
+    let meta = this.getSavedCardMeta();
+    delete meta[ref];
+    this.saveCardMeta(meta);
+    this.renderSavedTabList();
+    this.showToast(`[${ref}] 말씀카드 보관이 해제되었습니다.`);
   }
 
   // ----------------------------------------------------
@@ -2151,48 +2295,149 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     return copy;
   }
 
-  getSavedBibleRefs() {
+  // ----------------------------------------------------
+  // 보관함 스토리지 분리 (1. 성경말씀, 2. 말씀카드, 3. 새찬송가)
+  // ----------------------------------------------------
+  // 1) 📖 성경말씀 (Bible Reader 구절 책갈피)
+  getSavedVerseRefs() {
     try {
-      const raw = localStorage.getItem('calvary_saved_bible_refs');
+      const raw = localStorage.getItem('calvary_saved_verses');
       return raw ? JSON.parse(raw) : [];
     } catch (e) {
       return [];
     }
   }
 
-  getSavedBibleMeta() {
+  saveVerseRefs(list) {
     try {
-      const raw = localStorage.getItem('calvary_saved_bible_meta');
+      localStorage.setItem('calvary_saved_verses', JSON.stringify(list));
+    } catch (e) {}
+    this.updateBibleReaderSavedBadge();
+    if (this.currentTab === 'saved') this.renderSavedTabList();
+  }
+
+  getSavedVerseMeta() {
+    try {
+      const raw = localStorage.getItem('calvary_saved_verses_meta');
       return raw ? JSON.parse(raw) : {};
     } catch (e) {
       return {};
     }
   }
 
-  saveBibleRefs(list) {
+  saveVerseMeta(meta) {
     try {
-      localStorage.setItem('calvary_saved_bible_refs', JSON.stringify(list));
+      localStorage.setItem('calvary_saved_verses_meta', JSON.stringify(meta));
+    } catch (e) {}
+  }
+
+  // 2) ✨ 말씀카드 (Bible Reels/Cards 묵상 카드)
+  getSavedCardRefs() {
+    try {
+      const raw = localStorage.getItem('calvary_saved_cards');
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  saveCardRefs(list) {
+    try {
+      localStorage.setItem('calvary_saved_cards', JSON.stringify(list));
     } catch (e) {}
     this.updateBibleSavedBadge();
-    this.updateBibleReaderSavedBadge();
-    this.updateHymnSavedHeaderCount();
+    if (this.currentTab === 'saved') this.renderSavedTabList();
+  }
+
+  getSavedCardMeta() {
+    try {
+      const raw = localStorage.getItem('calvary_saved_cards_meta');
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  saveCardMeta(meta) {
+    try {
+      localStorage.setItem('calvary_saved_cards_meta', JSON.stringify(meta));
+    } catch (e) {}
+  }
+
+  // 하위 호환성 (레거시 코드 지원)
+  getSavedBibleRefs() {
+    return this.getSavedCardRefs();
+  }
+
+  getSavedBibleMeta() {
+    return this.getSavedCardMeta();
+  }
+
+  saveBibleRefs(list) {
+    this.saveCardRefs(list);
   }
 
   saveBibleMeta(meta) {
-    try {
-      localStorage.setItem('calvary_saved_bible_meta', JSON.stringify(meta));
-    } catch (e) {}
+    this.saveCardMeta(meta);
   }
 
+  // 기존 사용자 데이터 1회 마이그레이션 (기존 calvary_saved_bible_refs -> verses / cards 분리)
+  migrateLegacySavedData() {
+    try {
+      const legacyRaw = localStorage.getItem('calvary_saved_bible_refs');
+      if (!legacyRaw) return;
+      const legacyList = JSON.parse(legacyRaw);
+      if (!Array.isArray(legacyList) || legacyList.length === 0) return;
+
+      const currentVerses = this.getSavedVerseRefs();
+      const currentCards = this.getSavedCardRefs();
+
+      // 아직 신규 분리 스토리지가 없는 경우에만 1회 마이그레이션
+      if (currentVerses.length === 0 && currentCards.length === 0) {
+        const legacyMetaRaw = localStorage.getItem('calvary_saved_bible_meta');
+        const legacyMeta = legacyMetaRaw ? JSON.parse(legacyMetaRaw) : {};
+        const cardRefSet = new Set((window.BIBLE_REELS_DATA || []).map(r => r.ref));
+
+        const migratedCards = [];
+        const migratedCardsMeta = {};
+        const migratedVerses = [];
+        const migratedVersesMeta = {};
+
+        legacyList.forEach(ref => {
+          const m = legacyMeta[ref] || { savedAt: Date.now() };
+          if (cardRefSet.has(ref)) {
+            migratedCards.push(ref);
+            migratedCardsMeta[ref] = m;
+          } else {
+            migratedVerses.push(ref);
+            migratedVersesMeta[ref] = m;
+          }
+        });
+
+        if (migratedCards.length > 0) {
+          this.saveCardRefs(migratedCards);
+          this.saveCardMeta(migratedCardsMeta);
+        }
+        if (migratedVerses.length > 0) {
+          this.saveVerseRefs(migratedVerses);
+          this.saveVerseMeta(migratedVersesMeta);
+        }
+      }
+    } catch (e) {
+      console.warn('Legacy saved data migration failed:', e);
+    }
+  }
+
+  // 3) 메뉴별 독립 건수 뱃지 업데이트 (각 메뉴는 자신만의 보관함 건수만 엄격히 표시)
   updateBibleSavedBadge() {
     const badge = document.getElementById('bibleSavedCountBadge');
     if (badge) {
-      badge.textContent = String(this.getSavedBibleRefs().length);
+      badge.textContent = String(this.getSavedCardRefs().length);
     }
   }
 
   updateBibleReaderSavedBadge() {
-    const count = this.getSavedBibleRefs().length + this.getSavedHymnNums().length;
+    const count = this.getSavedVerseRefs().length;
     ['bibleReaderSavedBadge', 'bibleTopSavedBadge', 'bibleFloatSavedBadge'].forEach(id => {
       const b = document.getElementById(id);
       if (b) {
@@ -2413,7 +2658,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     }
 
     const pool = this.getBiblePool();
-    const savedRefs = this.getSavedBibleRefs();
+    const savedRefs = this.getSavedCardRefs();
     const PICK_COUNT = 5;
 
     let rawPicked = [];
@@ -2461,7 +2706,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (!track) return;
 
     const list = this.filteredBibleVerses || [];
-    const savedRefs = this.getSavedBibleRefs();
+    const savedRefs = this.getSavedCardRefs();
 
     if (list.length === 0) {
       if (counterEl) counterEl.textContent = '00 / 00';
@@ -2497,7 +2742,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       const badgeLabel = item.isToday ? `오늘의 말씀 · ${item.themeLabel}` : item.themeLabel;
 
       return `
-        <div class="bible-reel-slide" data-slide-index="${i}">
+        <div class="bible-reel-slide" data-slide-index="${i}" data-ref="${item.ref}">
           <article class="bible-reel-card theme-${item.cardTheme || item.theme || 'peace'}">
             <div class="bible-card-meta">
               <span class="bible-card-theme-tag">${badgeLabel}</span>
@@ -2709,8 +2954,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
   toggleBibleSave(ref, btnEl) {
     this.triggerHapticFeedback('light');
-    const saved = this.getSavedBibleRefs();
-    const meta = this.getSavedBibleMeta();
+    const saved = this.getSavedCardRefs();
+    const meta = this.getSavedCardMeta();
     const idx = saved.indexOf(ref);
     let isNowSaved = false;
     if (idx >= 0) {
@@ -2724,8 +2969,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       isNowSaved = true;
       this.showToast('아멘! 말씀이 보관함에 저장되었습니다.');
     }
-    this.saveBibleRefs(saved);
-    this.saveBibleMeta(meta);
+    this.saveCardRefs(saved);
+    this.saveCardMeta(meta);
 
     if (this.currentBibleTheme === 'saved') {
       this.filterBibleReels('saved');
@@ -4460,7 +4705,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (!this.selectedVerseData || !btn) return;
     const { book, chapter, verse } = this.selectedVerseData;
     const ref = `${book} ${chapter}:${verse}`;
-    const isSaved = this.getSavedBibleRefs().includes(ref);
+    const isSaved = this.getSavedVerseRefs().includes(ref);
     btn.classList.toggle('is-saved', isSaved);
     if (txt) txt.textContent = isSaved ? '보관됨' : '보관';
     if (svg) {
@@ -4532,8 +4777,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const { book, chapter, verse } = this.selectedVerseData;
     const ref = `${book} ${chapter}:${verse}`;
     const unit = this.getBibleChapterUnit(book);
-    const saved = this.getSavedBibleRefs();
-    const meta = this.getSavedBibleMeta();
+    const saved = this.getSavedVerseRefs();
+    const meta = this.getSavedVerseMeta();
     const idx = saved.indexOf(ref);
     if (idx >= 0) {
       saved.splice(idx, 1);
@@ -4545,8 +4790,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       this.showToast(`📌 ${book} ${chapter}${unit} ${verse}절 말씀이 보관함에 저장되었습니다.`);
       this.triggerHapticFeedback(true);
     }
-    this.saveBibleRefs(saved);
-    this.saveBibleMeta(meta);
+    this.saveVerseRefs(saved);
+    this.saveVerseMeta(meta);
     this.syncSelectedVerseSaveButton();
     this.updateBibleReaderSavedBadge();
   }
@@ -4588,8 +4833,8 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     const listEl = document.getElementById('bibleReaderSavedList');
     const countEl = document.getElementById('bibleReaderSavedSheetCount');
     if (!listEl) return;
-    const savedRefs = this.getSavedBibleRefs();
-    const meta = this.getSavedBibleMeta();
+    const savedRefs = this.getSavedVerseRefs();
+    const meta = this.getSavedVerseMeta();
     if (countEl) countEl.textContent = String(savedRefs.length);
 
     if (savedRefs.length === 0) {
@@ -4667,14 +4912,14 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
   removeSavedVerseFromSheet(ref, e) {
     this.triggerHapticFeedback('light');
     if (e) e.stopPropagation();
-    const saved = this.getSavedBibleRefs();
-    const meta = this.getSavedBibleMeta();
+    const saved = this.getSavedVerseRefs();
+    const meta = this.getSavedVerseMeta();
     const idx = saved.indexOf(ref);
     if (idx >= 0) {
       saved.splice(idx, 1);
       delete meta[ref];
-      this.saveBibleRefs(saved);
-      this.saveBibleMeta(meta);
+      this.saveVerseRefs(saved);
+      this.saveVerseMeta(meta);
       this.showToast('보관함에서 말씀이 해제되었습니다.');
       this.renderBibleReaderSavedList();
       this.updateBibleReaderSavedBadge();
