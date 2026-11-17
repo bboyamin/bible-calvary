@@ -715,6 +715,7 @@ class ShalomBibleApp {
   }
 
   renderHymnList(keyword = '', cat = 'all') {
+    this.removeHymnScrollObserver();
     const container = document.getElementById('hymnListContainer');
     if (!container) return;
 
@@ -728,6 +729,10 @@ class ShalomBibleApp {
       list = list.filter(h => h.num.toString() === q || h.title.toLowerCase().includes(q) || (h.cat && h.cat.toLowerCase().includes(q)));
     }
 
+    this.hymnFilteredList = list;
+    this.hymnRenderedCount = 0;
+    container.innerHTML = '';
+
     if (list.length === 0) {
       container.innerHTML = `
         <div style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
@@ -738,8 +743,29 @@ class ShalomBibleApp {
       return;
     }
 
-    container.innerHTML = list.map(h => `
-      <div class="hymn-card-item" id="hymn_card_${h.num}" onclick="app.openHymnPlayer(${h.num})">
+    this.appendNextHymnBatch(false);
+  }
+
+  appendNextHymnBatch(isAppend = true) {
+    const container = document.getElementById('hymnListContainer');
+    if (!container || !Array.isArray(this.hymnFilteredList)) return;
+
+    const start = this.hymnRenderedCount;
+    if (start >= this.hymnFilteredList.length) {
+      this.removeHymnScrollObserver();
+      return;
+    }
+
+    const batchSize = 50;
+    const end = Math.min(start + batchSize, this.hymnFilteredList.length);
+    const batch = this.hymnFilteredList.slice(start, end);
+    this.hymnRenderedCount = end;
+
+    const oldSentinel = document.getElementById('hymnScrollSentinel');
+    if (oldSentinel) oldSentinel.remove();
+
+    const batchHtml = batch.map(h => `
+      <div class="hymn-card-item hymn-card-fade-in" id="hymn_card_${h.num}" onclick="app.openHymnPlayer(${h.num})">
         <div class="hymn-card-left">
           <span class="hymn-num-badge">${h.num}장</span>
           <div class="hymn-info">
@@ -757,28 +783,50 @@ class ShalomBibleApp {
         </button>
       </div>
     `).join('');
+
+    if (!isAppend) {
+      container.innerHTML = batchHtml;
+    } else {
+      container.insertAdjacentHTML('beforeend', batchHtml);
+    }
+
+    if (this.hymnRenderedCount < this.hymnFilteredList.length) {
+      const sentinel = document.createElement('div');
+      sentinel.id = 'hymnScrollSentinel';
+      sentinel.className = 'hymn-scroll-sentinel';
+      sentinel.innerHTML = `<span class="hymn-spinner"></span> <span>찬송가 불러오는 중... (${this.hymnRenderedCount} / ${this.hymnFilteredList.length}장)</span>`;
+      container.appendChild(sentinel);
+      this.attachHymnScrollObserver(sentinel);
+    } else {
+      this.removeHymnScrollObserver();
+    }
   }
 
-  jumpToHymnRange(num) {
-    this.triggerHapticFeedback('light');
-    if (this.currentHymnCat && this.currentHymnCat !== 'all') {
-      const allChip = document.querySelector('#tab-hymn .bible-theme-chip');
-      if (allChip) {
-        document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c => c.classList.remove('active'));
-        allChip.classList.add('active');
+  attachHymnScrollObserver(sentinelEl) {
+    this.removeHymnScrollObserver();
+    if (!('IntersectionObserver' in window)) {
+      this.appendNextHymnBatch(true);
+      return;
+    }
+    this.hymnScrollObserver = new IntersectionObserver((entries) => {
+      if (entries[0] && entries[0].isIntersecting) {
+        this.appendNextHymnBatch(true);
       }
-      this.filterHymns('', 'all');
+    }, {
+      root: null,
+      rootMargin: '300px 0px',
+      threshold: 0.01
+    });
+    this.hymnScrollObserver.observe(sentinelEl);
+  }
+
+  removeHymnScrollObserver() {
+    if (this.hymnScrollObserver) {
+      this.hymnScrollObserver.disconnect();
+      this.hymnScrollObserver = null;
     }
-    const target = document.getElementById(`hymn_card_${num}`) || document.querySelector(`.hymn-card-item:nth-child(${num})`);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      target.style.transition = 'background 0.3s ease';
-      const origBg = target.style.background;
-      target.style.background = 'rgba(214, 165, 124, 0.25)';
-      setTimeout(() => {
-        target.style.background = origBg;
-      }, 900);
-    }
+    const oldSentinel = document.getElementById('hymnScrollSentinel');
+    if (oldSentinel) oldSentinel.remove();
   }
 
   openHymnPlayer(hymnNum) {

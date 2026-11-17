@@ -629,18 +629,6 @@
         onclick="document.querySelectorAll('#tab-hymn .bible-theme-chip').forEach(c=>c.classList.remove('active')); this.classList.add('active'); app.filterHymns(document.getElementById('hymnSearchInput').value, '전도|선교|헌신')">선교와 전도</button>
     </div>
 
-    <!-- 100장 단위 빠른 이동 바 -->
-    <div class="hymn-quick-jump-bar">
-      <span class="hymn-quick-jump-label">장 바로가기:</span>
-      <button type="button" class="btn-hymn-jump" onclick="app.jumpToHymnRange(1)">1장~</button>
-      <button type="button" class="btn-hymn-jump" onclick="app.jumpToHymnRange(100)">100장~</button>
-      <button type="button" class="btn-hymn-jump" onclick="app.jumpToHymnRange(200)">200장~</button>
-      <button type="button" class="btn-hymn-jump" onclick="app.jumpToHymnRange(300)">300장~</button>
-      <button type="button" class="btn-hymn-jump" onclick="app.jumpToHymnRange(400)">400장~</button>
-      <button type="button" class="btn-hymn-jump" onclick="app.jumpToHymnRange(500)">500장~</button>
-      <button type="button" class="btn-hymn-jump" onclick="app.jumpToHymnRange(600)">600장~</button>
-    </div>
-
     <!-- 찬송가 카드 목록 컨테이너 -->
     <div id="hymnListContainer" class="card-list" style="display: flex; flex-direction: column; gap: 8px;">
       <!-- 645장 동적 렌더링 -->
