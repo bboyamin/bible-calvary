@@ -4982,6 +4982,88 @@ body.theme-midnight .toast-msg {
    🎹 5. 첫 음 잡기용 피치 파이프 (간이 조율 건반 / Pitch Pipe)
    ==================================================== */
 
+/* 새찬송가 상단 보관함 토글 버튼 (조율건반 앞 배치 & 건수 뱃지) */
+.btn-hymn-saved-toggle {
+  height: 38px;
+  padding: 0 11px 0 10px;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FEF9EF 100%);
+  color: var(--primary-navy, #10323B);
+  border: 1px solid rgba(214, 165, 124, 0.4);
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 2px 5px rgba(214, 165, 124, 0.12), 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  white-space: nowrap;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-hymn-saved-toggle:hover {
+  background: linear-gradient(135deg, #FFFDF7 0%, #FEF3C7 100%);
+  border-color: #D6A57C;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(214, 165, 124, 0.22);
+}
+
+.btn-hymn-saved-toggle:active {
+  transform: scale(0.96);
+}
+
+.btn-hymn-saved-toggle.active {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  border-color: #D97706;
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.25);
+}
+
+.btn-hymn-saved-toggle.active svg {
+  color: #FFFFFF;
+  fill: #FFFFFF;
+}
+
+.hymn-saved-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9999px;
+  background: rgba(217, 119, 6, 0.12);
+  color: #B37D54;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.btn-hymn-saved-toggle.active .hymn-saved-count-pill {
+  background: rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+body.theme-midnight .btn-hymn-saved-toggle {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #F8FAFC;
+  box-shadow: none;
+}
+
+body.theme-midnight .btn-hymn-saved-toggle.active {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  color: #FFFFFF;
+}
+
+body.theme-midnight .hymn-saved-count-pill {
+  background: rgba(245, 158, 11, 0.22);
+  color: #F59E0B;
+}
+
 /* 찬양 헤더 내 첫 음 건반 버튼 (세련된 소프트 펄 골드 캡슐 디자인) */
 .btn-pitch-pipe-open {
   height: 38px;

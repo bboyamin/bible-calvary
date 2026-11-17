@@ -1,4 +1,4 @@
-const CACHE_NAME = 'calvary-bible-v461';
+const CACHE_NAME = 'calvary-bible-v462';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

@@ -175,6 +175,7 @@ class ShalomBibleApp {
     this.filterBibleReels('ALL');
     this.updateBibleSavedBadge();
     this.updateBibleReaderSavedBadge();
+    this.updateHymnSavedHeaderCount();
 
     // 성경통독 뷰어 초기화 및 표시 (성가대앱 원본 100% 동일)
     await this.openBibleReader(this.bibleReaderCurrentBook || '시편', this.bibleReaderCurrentChapter || 23);
@@ -695,6 +696,7 @@ class ShalomBibleApp {
     }
 
     if (tabId === 'hymn') {
+      this.updateHymnSavedHeaderCount();
       this.initHymnScrollListener();
       setTimeout(() => {
         this.setupHymnSentinelObserver();
@@ -725,6 +727,23 @@ class ShalomBibleApp {
     }
   }
 
+  toggleHymnSavedView() {
+    this.triggerHapticFeedback('light');
+    this.isHymnSavedOnlyView = !this.isHymnSavedOnlyView;
+    const btn = document.getElementById('btnHymnSavedToggle');
+    if (btn) btn.classList.toggle('active', this.isHymnSavedOnlyView);
+
+    const searchInput = document.getElementById('hymnSearchInput');
+    const keyword = searchInput ? searchInput.value : '';
+    this.renderHymnList(keyword, this.currentHymnCat || 'all');
+  }
+
+  updateHymnSavedHeaderCount() {
+    const el = document.getElementById('hymnSavedHeaderCount');
+    const count = this.getSavedHymnNums().length;
+    if (el) el.textContent = String(count);
+  }
+
   filterHymns(keyword = '', cat = 'all') {
     this.currentHymnCat = cat;
     this.renderHymnList(keyword, cat);
@@ -734,7 +753,15 @@ class ShalomBibleApp {
     const container = document.getElementById('hymnListContainer');
     if (!container) return;
 
+    this.updateHymnSavedHeaderCount();
+
     let list = Array.isArray(this.hymnsData) ? this.hymnsData : [];
+
+    if (this.isHymnSavedOnlyView) {
+      const savedNums = this.getSavedHymnNums();
+      list = list.filter(h => savedNums.includes(h.num));
+    }
+
     if (cat !== 'all') {
       const keys = cat.split('|');
       list = list.filter(h => h.cat && keys.some(k => h.cat.includes(k)));
@@ -749,12 +776,21 @@ class ShalomBibleApp {
     this._isAppendingHymn = false;
 
     if (list.length === 0) {
-      container.innerHTML = `
-        <div style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
-          <p style="font-size: 16px;">일치하는 찬송가가 없습니다.</p>
-          <p style="font-size: 13px; margin-top: 4px;">장 번호(예: 1) 또는 제목을 입력해 보세요.</p>
-        </div>
-      `;
+      const emptyMsg = this.isHymnSavedOnlyView
+        ? `
+          <div style="padding: 50px 20px; text-align: center; color: var(--text-muted);">
+            <div style="font-size: 38px; margin-bottom: 12px;">🔖</div>
+            <p style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">보관된 찬송가가 없습니다</p>
+            <p style="font-size: 13px; line-height: 1.6; color: var(--text-secondary);">원하는 찬송가 카드의 책갈피 아이콘을 눌러<br>나만의 찬송가 보관함에 담아보세요.</p>
+          </div>
+        `
+        : `
+          <div style="padding: 40px 20px; text-align: center; color: var(--text-muted);">
+            <p style="font-size: 16px;">일치하는 찬송가가 없습니다.</p>
+            <p style="font-size: 13px; margin-top: 4px;">장 번호(예: 1) 또는 제목을 입력해 보세요.</p>
+          </div>
+        `;
+      container.innerHTML = emptyMsg;
       return;
     }
 
@@ -1121,9 +1157,15 @@ class ShalomBibleApp {
     this.updateHymnPlayerBookmarkBtn(num);
 
     // 3. 상단 뱃지 및 보관함 탭 실시간 동기화
+    this.updateHymnSavedHeaderCount();
     this.updateBibleReaderSavedBadge();
     if (this.currentTab === 'saved') {
       this.renderSavedTabList();
+    }
+    if (this.isHymnSavedOnlyView) {
+      const searchInput = document.getElementById('hymnSearchInput');
+      const keyword = searchInput ? searchInput.value : '';
+      this.renderHymnList(keyword, this.currentHymnCat || 'all');
     }
   }
 
@@ -2133,6 +2175,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     } catch (e) {}
     this.updateBibleSavedBadge();
     this.updateBibleReaderSavedBadge();
+    this.updateHymnSavedHeaderCount();
   }
 
   saveBibleMeta(meta) {
