@@ -508,8 +508,13 @@
 
           <!-- 입력 폼 카드 -->
           <div class="meditation-form-card">
-            <textarea id="tabMeditationInput" class="bible-custom-textarea meditation-input-area"
-              placeholder="현재 마음 상태나 감정, 나누고 싶은 기도제목을 편하게 적어보세요..." rows="3"></textarea>
+            <div class="meditation-input-wrap">
+              <textarea id="tabMeditationInput" class="bible-custom-textarea meditation-input-area"
+                placeholder="현재 마음 상태나 감정, 나누고 싶은 기도제목을 편하게 적어보세요..." rows="3"
+                oninput="app.updateTabMedInputClearBtn()"></textarea>
+              <button type="button" id="btnTabMedInputClear" class="btn-tab-med-clear hidden"
+                onclick="app.clearTabMeditationInput()" title="내용 지우기" aria-label="내용 지우기">✕</button>
+            </div>
 
             <div class="meditation-form-bottom">
               <button type="button" class="btn-bible-custom-submit btn-tab-med-submit" id="btnTabMedSubmit" onclick="app.submitTabMeditation()">
@@ -526,8 +531,16 @@
             <!-- 묵상 및 기도문 본문 -->
             <div id="tabMedResultContent" class="tab-med-content"></div>
 
-            <!-- 하단 액션 버튼 (말씀 카드 만들기, 복사하기) -->
+            <!-- 하단 액션 버튼 (새 묵상 시작, 말씀 카드 만들기, 복사하기) -->
             <div class="tab-med-result-actions">
+              <button type="button" class="btn-tab-med-action btn-tab-med-reset" onclick="app.resetTabMeditation()" title="새로운 말씀 묵상 시작하기">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="1 4 1 10 7 10"></polyline>
+                  <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                </svg>
+                <span>새 묵상 시작</span>
+              </button>
               <button type="button" class="btn-tab-med-action btn-tab-med-card" onclick="app.generateCardFromTabMed()">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                   stroke-linecap="round" stroke-linejoin="round">

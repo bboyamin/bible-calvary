@@ -649,6 +649,11 @@ class ShalomBibleApp {
   // 5대 메인 탭 전환
   // ----------------------------------------------------
   switchTab(tabId) {
+    if (tabId === this.currentTab && tabId === 'meditation') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     if (tabId === 'reels') {
       this.openBibleReelsModal();
       return;
@@ -813,6 +818,7 @@ class ShalomBibleApp {
     if (input) {
       input.value = query;
     }
+    this.updateTabMedInputClearBtn();
     this.submitTabMeditation();
   }
 
@@ -822,6 +828,74 @@ class ShalomBibleApp {
       ta.value = prompt;
       ta.focus();
     }
+    this.updateTabMedInputClearBtn();
+  }
+
+  updateTabMedInputClearBtn() {
+    const input = document.getElementById('tabMeditationInput');
+    const clearBtn = document.getElementById('btnTabMedInputClear');
+    if (!input || !clearBtn) return;
+    if (input.value && input.value.trim().length > 0) {
+      clearBtn.classList.remove('hidden');
+    } else {
+      clearBtn.classList.add('hidden');
+    }
+  }
+
+  clearTabMeditationInput() {
+    this.triggerHapticFeedback('light');
+    const input = document.getElementById('tabMeditationInput');
+    const clearBtn = document.getElementById('btnTabMedInputClear');
+    if (input) {
+      input.value = '';
+      input.focus();
+    }
+    if (clearBtn) clearBtn.classList.add('hidden');
+    document.querySelectorAll('#tabMedPresetsWrap .bible-preset-btn').forEach(b => b.classList.remove('active'));
+  }
+
+  resetTabMeditation() {
+    this.triggerHapticFeedback('light');
+    const input = document.getElementById('tabMeditationInput');
+    const clearBtn = document.getElementById('btnTabMedInputClear');
+    const resultCard = document.getElementById('tabMedResultCard');
+    const verifiedBox = document.getElementById('tabMedVerifiedBox');
+    const resultContent = document.getElementById('tabMedResultContent');
+
+    if (this._activeExaoneAbort) {
+      try { this._activeExaoneAbort.abort(); } catch (e) {}
+    }
+
+    if (input) {
+      input.value = '';
+    }
+    if (clearBtn) clearBtn.classList.add('hidden');
+    document.querySelectorAll('#tabMedPresetsWrap .bible-preset-btn').forEach(b => b.classList.remove('active'));
+
+    if (resultCard) {
+      resultCard.classList.add('hidden');
+    }
+    if (verifiedBox) {
+      verifiedBox.classList.add('hidden');
+      verifiedBox.innerHTML = '';
+    }
+    if (resultContent) {
+      resultContent.textContent = '';
+    }
+
+    this.activeTabMedVerse = null;
+
+    // 입력창으로 부드럽게 스크롤 & 포커스
+    const formCard = document.querySelector('.meditation-form-card') || input;
+    if (formCard) {
+      formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    if (input) {
+      setTimeout(() => {
+        try { input.focus(); } catch (e) {}
+      }, 250);
+    }
+    this.showToast('새로운 말씀 묵상을 시작합니다.');
   }
 
   async submitTabMeditation() {
