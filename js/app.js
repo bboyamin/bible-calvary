@@ -985,10 +985,8 @@ class ShalomBibleApp {
     if (sheetImg) {
       sheetImg.src = `assets/hymns/${pad}.jpg`;
       sheetImg.alt = `새찬송가 ${hymn.num}장 ${hymn.title} 악보`;
-      sheetImg.classList.remove('is-zoomed');
     }
-    this.isHymnZoomed = false;
-    this.updateHymnZoomIcon();
+    this.resetHymnZoom(false);
     this.updateHymnPlayerBookmarkBtn(hymn.num);
 
     if (sheetBody) {
@@ -1001,15 +999,87 @@ class ShalomBibleApp {
       let startX = 0;
       let startY = 0;
       let startTime = 0;
+      let isPinching = false;
+      let initialPinchDist = 0;
+      let initialScale = 1.0;
+      let wasMultiTouch = false;
+      let multiTouchCooldown = false;
+      let lastTapTime = 0;
+      let panLastX = 0;
+      let panLastY = 0;
+
       sheetBody.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 2) {
+          isPinching = true;
+          wasMultiTouch = true;
+          multiTouchCooldown = true;
+          initialScale = this.hymnZoomScale || 1.0;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          initialPinchDist = Math.hypot(dx, dy);
+          return;
+        }
+
         if (e.touches && e.touches.length === 1) {
           startX = e.touches[0].clientX;
           startY = e.touches[0].clientY;
+          panLastX = e.touches[0].clientX;
+          panLastY = e.touches[0].clientY;
           startTime = Date.now();
         }
-      }, { passive: true });
-      sheetBody.addEventListener('touchend', (e) => {
-        if (this.isHymnZoomed) return;
+      }, { passive: false });
+
+      sheetBody.addEventListener('touchmove', (e) => {
+        // ✌️ 두 손가락 핀치 줌 (부드러운 실시간 확대/축소)
+        if (isPinching && e.touches && e.touches.length === 2) {
+          if (e.cancelable) e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          if (initialPinchDist > 5) {
+            const factor = dist / initialPinchDist;
+            const targetScale = Math.max(1.0, Math.min(3.2, initialScale * factor));
+            this.setHymnZoom(targetScale, false, true);
+          }
+          return;
+        }
+
+        // ☝️ 확대 상태(> 1.05배)에서의 한 손가락 패닝 이동
+        if (e.touches && e.touches.length === 1 && (this.hymnZoomScale || 1.0) > 1.05) {
+          if (e.cancelable) e.preventDefault();
+          const currentX = e.touches[0].clientX;
+          const currentY = e.touches[0].clientY;
+          const deltaX = currentX - panLastX;
+          const deltaY = currentY - panLastY;
+          panLastX = currentX;
+          panLastY = currentY;
+
+          this.hymnPanX = (this.hymnPanX || 0) + deltaX;
+          this.hymnPanY = (this.hymnPanY || 0) + deltaY;
+          this.setHymnZoom(this.hymnZoomScale, false, true);
+        }
+      }, { passive: false });
+
+      const onTouchEndOrCancel = (e) => {
+        if (isPinching) {
+          isPinching = false;
+          setTimeout(() => {
+            wasMultiTouch = false;
+            multiTouchCooldown = false;
+          }, 400);
+          return;
+        }
+
+        if (wasMultiTouch || multiTouchCooldown) {
+          return;
+        }
+
+        const currentScale = this.hymnZoomScale || 1.0;
+        // 🌟 악보가 확대되어 있는 상태에서는 다음 곡/이전 곡 넘김을 일체 차단
+        if (currentScale > 1.05) {
+          return;
+        }
+
         if (e.changedTouches && e.changedTouches.length === 1) {
           const diffX = e.changedTouches[0].clientX - startX;
           const diffY = e.changedTouches[0].clientY - startY;
@@ -1022,7 +1092,7 @@ class ShalomBibleApp {
             this.closeHymnPlayer();
             return;
           }
-          // 2) 좌/우 스와이프 (Swipe left/right > 50px) -> 다음 곡/이전 곡
+          // 2) 좌/우 스와이프 (Swipe left/right > 50px) -> 다음 곡/이전 곡 (100% 정상 배율에서만 작동)
           if (absX > 50 && absX > absY * 1.25) {
             if (diffX < 0) {
               this.navHymn(1);
@@ -1031,12 +1101,30 @@ class ShalomBibleApp {
             }
             return;
           }
-          // 3) 가벼운 탭 (Tap) -> 상/하단 바 숨김/표시 토글
+          // 3) 탭 (더블 탭 확대/원래대로 토글, 단일 탭 상하단 바 표시/숨김)
           if (absX < 8 && absY < 8 && duration < 320) {
-            this.toggleHymnControls();
+            const now = Date.now();
+            if (now - lastTapTime < 320) {
+              if (currentScale > 1.05) {
+                this.resetHymnZoom(true);
+              } else {
+                this.setHymnZoom(1.7, true, true);
+              }
+              lastTapTime = 0;
+            } else {
+              lastTapTime = now;
+              setTimeout(() => {
+                if (Date.now() - lastTapTime >= 300 && lastTapTime !== 0) {
+                  this.toggleHymnControls();
+                }
+              }, 300);
+            }
           }
         }
-      }, { passive: true });
+      };
+
+      sheetBody.addEventListener('touchend', onTouchEndOrCancel, { passive: true });
+      sheetBody.addEventListener('touchcancel', onTouchEndOrCancel, { passive: true });
     }
 
     if (!this._hymnKeyInit) {
@@ -1073,43 +1161,81 @@ class ShalomBibleApp {
     this.openHymnPlayer(nextNum);
   }
 
-  toggleHymnSheetZoom() {
-    this.isHymnZoomed = !this.isHymnZoomed;
+  // 🔍 찬송가 악보 줌 & 패닝 정밀 엔진
+  setHymnZoom(scale, smooth = true, clampPan = true) {
     const sheetImg = document.getElementById('hymnSheetImg');
-    if (sheetImg) {
-      sheetImg.classList.toggle('is-zoomed', this.isHymnZoomed);
+    const wrap = document.getElementById('hymnSheetImgWrap');
+    const badge = document.getElementById('btnHymnZoomBadge');
+    const badgeText = document.getElementById('hymnZoomLevelText');
+
+    let targetScale = Math.max(1.0, Math.min(3.2, scale));
+    if (targetScale <= 1.02) {
+      targetScale = 1.0;
+      this.hymnPanX = 0;
+      this.hymnPanY = 0;
     }
-    this.updateHymnZoomIcon();
-    this.triggerHapticFeedback('light');
+    this.hymnZoomScale = targetScale;
+
+    if (clampPan && wrap && sheetImg) {
+      const cw = wrap.clientWidth || 360;
+      const ch = wrap.clientHeight || 500;
+      const iw = (sheetImg.offsetWidth || cw * 0.9) * targetScale;
+      const ih = (sheetImg.offsetHeight || ch * 0.8) * targetScale;
+      const maxPanX = Math.max(0, (iw - cw) / 2 + 40);
+      const maxPanY = Math.max(0, (ih - ch) / 2 + 60);
+
+      this.hymnPanX = Math.max(-maxPanX, Math.min(maxPanX, this.hymnPanX || 0));
+      this.hymnPanY = Math.max(-maxPanY, Math.min(maxPanY, this.hymnPanY || 0));
+    }
+
+    if (sheetImg) {
+      sheetImg.style.transition = smooth ? 'transform 0.22s cubic-bezier(0.16, 1, 0.3, 1)' : 'none';
+      sheetImg.style.transform = `translate3d(${this.hymnPanX || 0}px, ${this.hymnPanY || 0}px, 0) scale(${this.hymnZoomScale})`;
+    }
+
+    if (badgeText) {
+      badgeText.textContent = `${Math.round(this.hymnZoomScale * 100)}%`;
+    }
+    if (badge) {
+      badge.classList.toggle('is-zoomed', this.hymnZoomScale > 1.05);
+    }
   }
 
-  updateHymnZoomIcon() {
-    const icon = document.getElementById('iconHymnZoom');
-    if (!icon) return;
-    if (this.isHymnZoomed) {
-      icon.innerHTML = `
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        <line x1="8" y1="11" x2="14" y2="11"></line>
-      `;
-    } else {
-      icon.innerHTML = `
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-        <line x1="11" y1="8" x2="11" y2="14"></line>
-        <line x1="8" y1="11" x2="14" y2="11"></line>
-      `;
-    }
+  adjustHymnZoom(delta) {
+    this.triggerHapticFeedback('light');
+    const current = this.hymnZoomScale || 1.0;
+    let next = Math.round((current + delta) * 10) / 10;
+    if (next < 1.0) next = 1.0;
+    if (next > 3.0) next = 3.0;
+    this.setHymnZoom(next, true, true);
+  }
+
+  cycleHymnZoom() {
+    this.triggerHapticFeedback('light');
+    const current = this.hymnZoomScale || 1.0;
+    let next = 1.0;
+    if (current < 1.25) next = 1.4;
+    else if (current < 1.65) next = 1.85;
+    else if (current < 2.2) next = 2.4;
+    else next = 1.0;
+    this.setHymnZoom(next, true, true);
+  }
+
+  resetHymnZoom(smooth = true) {
+    this.hymnPanX = 0;
+    this.hymnPanY = 0;
+    this.setHymnZoom(1.0, smooth, false);
+  }
+
+  toggleHymnSheetZoom() {
+    this.cycleHymnZoom();
   }
 
   closeHymnPlayer() {
     this.triggerHapticFeedback('light');
     const modal = document.getElementById('modalHymnPlayer');
     if (modal) modal.classList.add('hidden');
-    this.isHymnZoomed = false;
-    const sheetImg = document.getElementById('hymnSheetImg');
-    if (sheetImg) sheetImg.classList.remove('is-zoomed');
-    this.updateHymnZoomIcon();
+    this.resetHymnZoom(false);
     const header = document.querySelector('.hymn-sheet-modal-header');
     const footer = document.querySelector('.hymn-sheet-modal-footer');
     if (header) header.classList.remove('is-hidden');
@@ -5475,38 +5601,12 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     });
   }
 
-  // 🌟 구절 터치 즉시 0초 딜레이 사전 로드 (Pre-fetch)
+  // 🌟 구절 터치 즉시 음성 엔진 준비 (iOS 및 Android 오디오 컨텍스트 사전 워밍업)
   preloadVerseSpeech(book, chapter, verse, text) {
-    try {
-      const unit = this.getBibleChapterUnit(book);
-      const cleanText = text.replace(/[\(\)\[\]"']/g, '').trim();
-      const rawSpeechText = `${book} ${chapter}${unit} ${verse}절... \n${cleanText}`;
-      const speechText = this.convertBibleNumbersToKorean(rawSpeechText);
-
-      const gender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
-      const speed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
-      const ttsUrl = `/api/tts?text=${encodeURIComponent(speechText)}&gender=${gender}&speed=${speed}`;
-
-      const preAudio = new Audio();
-      preAudio.preload = 'auto';
-      preAudio.src = ttsUrl;
-      this._preloadedVerseAudio = {
-        key: `${book}_${chapter}_${verse}_${gender}_${speed}`,
-        audio: preAudio,
-        speechText
-      };
-      // 🌟 영어 대조 활성화 상태면 영어 오디오도 브라우저 백그라운드 사전 캐싱
-      const isNivShowing = this.isVerseNivOpen(book, chapter, verse);
-      if (isNivShowing) {
-        const nivText = this.getNivVerseText(book, chapter, verse);
-        if (nivText) {
-          const enPreAudio = new Audio();
-          enPreAudio.preload = 'auto';
-          enPreAudio.src = `/api/tts?text=${encodeURIComponent(nivText)}&lang=en&gender=${gender}&speed=${speed}`;
-        }
-      }
-    } catch (e) {
-      // 사전 로드 실패 시 무시
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.getVoices();
+      } catch (e) {}
     }
   }
 
@@ -5518,6 +5618,13 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
     if (this.isSpeakingVerse) {
       this.stopVerseSpeech();
       return;
+    }
+    // 🌟 iOS 사파리 & 안드로이드 크롬 사용자 터치 제스처 동기 활성화
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
+      } catch (e) {}
     }
     this.startVerseSpeech();
   }
@@ -5652,110 +5759,33 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     const gender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
     const speed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
-    const cacheKey = `${book}_${chapter}_${verse}_${gender}_${speed}`;
 
-    // 🌟 영어 오디오 백그라운드 사전 버퍼링 (한글 낭독 끝난 후 즉시 0초 딜레이 재생)
-    let enPreAudio = null;
-    if (isNivShowing && nivText) {
-      const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
-      const enTtsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
-      enPreAudio = new Audio(enTtsUrl);
-      enPreAudio.preload = 'auto';
-    }
-
-    // 한글 낭독 완료 후 콜백 (영어 성경 대조가 켜져 있으면 0.18초 자연스러운 호흡 휴지 후 영어 연속 낭독)
+    // 한글 낭독 완료 후 콜백 (영어 성경 대조가 켜져 있으면 0.22초 자연스러운 호흡 휴지 후 영어 연속 낭독)
     const onKoreanFinished = () => {
       if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
       if (isNivShowing && nivText) {
         setTimeout(() => {
           if (this.isSpeakingVerse && token === this._speechQueueToken) {
-            this.playEnglishVerseSpeech(nivText, gender, speed, token, enPreAudio);
+            this.playLocalEnglishSpeech(nivText, gender, speed, token);
           }
-        }, 180);
+        }, 220);
       } else {
         this.resetVerseSpeechUI();
       }
     };
 
-    // 🌟 1순위: 사전 로드(Pre-fetch)된 오디오가 있으면 0초 딜레이 즉각 재생!
-    try {
-      let audio = null;
-      if (this._preloadedVerseAudio && this._preloadedVerseAudio.key === cacheKey) {
-        audio = this._preloadedVerseAudio.audio;
-      } else {
-        const ttsUrl = `/api/tts?text=${encodeURIComponent(speechText)}&gender=${gender}&speed=${speed}`;
-        audio = new Audio(ttsUrl);
-      }
-      this.currentVerseAudio = audio;
-
-      audio.onended = () => {
-        onKoreanFinished();
-      };
-
-      audio.onerror = (e) => {
-        console.warn('Server TTS stream error, fallback to local voice:', e);
-        this.currentVerseAudio = null;
-        if (this.isSpeakingVerse && token === this._speechQueueToken) {
-          this.playLocalBreathSpeech(speechText, gender, speed, token, onKoreanFinished);
-        }
-      };
-
-      await audio.play();
-      return;
-    } catch (err) {
-      console.warn('Audio play promise error, fallback to local voice:', err);
-      this.currentVerseAudio = null;
-    }
-
-    // 🌟 2순위 Fallback: 브라우저 로컬 엔진 (오프라인 대응 호흡 쉼 큐)
+    // 기기 내장 Web Speech 엔진으로 즉시 낭독 (iPhone 및 Android 100% 호환)
     this.playLocalBreathSpeech(speechText, gender, speed, token, onKoreanFinished);
   }
 
-  // 🌟 NIV 영어 성경 원어민 음성 낭독 (Edge Neural en-US-Guy / Jenny & 로컬 Web Speech Fallback)
-  async playEnglishVerseSpeech(nivText, gender, speed, token, existingAudio = null) {
-    if (!this.isSpeakingVerse || token !== this._speechQueueToken) return;
-
-    const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
-    if (!cleanNivText) {
-      this.resetVerseSpeechUI();
-      return;
-    }
-
-    try {
-      const ttsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
-      const audio = existingAudio || new Audio(ttsUrl);
-      this.currentVerseAudio = audio;
-
-      audio.onended = () => {
-        if (token === this._speechQueueToken) {
-          this.resetVerseSpeechUI();
-        }
-      };
-
-      audio.onerror = (e) => {
-        console.warn('English Server TTS stream error, fallback to local voice:', e);
-        this.currentVerseAudio = null;
-        if (this.isSpeakingVerse && token === this._speechQueueToken) {
-          this.playLocalEnglishSpeech(cleanNivText, gender, speed, token);
-        }
-      };
-
-      await audio.play();
-      return;
-    } catch (err) {
-      console.warn('English Audio play error, fallback to local voice:', err);
-      this.currentVerseAudio = null;
-    }
-
-    this.playLocalEnglishSpeech(cleanNivText, gender, speed, token);
-  }
-
-  // 🌟 오프라인 및 로컬 fallback 영어 낭독
+  // 🌟 NIV 영어 성경 원어민 음성 낭독 (로컬 Web Speech API)
   playLocalEnglishSpeech(nivText, gender, speed, token) {
     if (!('speechSynthesis' in window)) {
       this.resetVerseSpeechUI();
       return;
     }
+
+    try { window.speechSynthesis.resume(); } catch (e) {}
 
     const isMale = gender === 'male';
     const voiceInfo = this.findBestEnglishVoice(isMale);
@@ -5766,7 +5796,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       utterance.voice = voiceInfo.voice;
     }
 
-    utterance.pitch = (isMale && voiceInfo && !voiceInfo.isRealMale) ? 0.78 : 1.0;
+    utterance.pitch = (isMale && voiceInfo && !voiceInfo.isRealMale) ? 0.85 : 1.0;
     utterance.rate = speed;
 
     utterance.onend = () => {
@@ -5786,10 +5816,12 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
   playLocalBreathSpeech(speechText, gender, speed, token = null, onFinish = null) {
     if (!('speechSynthesis' in window)) {
-      this.showToast('이 브라우저는 음성 낭독을 지원하지 않습니다.');
+      this.showToast('이 기기/브라우저는 음성 낭독을 지원하지 않습니다.');
       this.resetVerseSpeechUI();
       return;
     }
+
+    try { window.speechSynthesis.resume(); } catch (e) {}
 
     const currentToken = token || (++this._speechQueueToken);
     const breathChunks = this.splitTextIntoBreaths('', speechText);
@@ -5819,7 +5851,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       }
 
       if (isMale) {
-        utterance.pitch = (voiceInfo && voiceInfo.isRealMale) ? 0.82 : 0.54;
+        utterance.pitch = (voiceInfo && voiceInfo.isRealMale) ? 0.85 : 0.70;
       } else {
         utterance.pitch = 1.0;
       }
@@ -5832,7 +5864,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
           if (this.isSpeakingVerse && currentToken === this._speechQueueToken) {
             playNextChunk();
           }
-        }, 380);
+        }, 280);
       };
 
       utterance.onerror = () => {
@@ -5841,13 +5873,13 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
           if (this.isSpeakingVerse && currentToken === this._speechQueueToken) {
             playNextChunk();
           }
-        }, 150);
+        }, 120);
       };
 
       window.speechSynthesis.speak(utterance);
     };
 
-    setTimeout(playNextChunk, 50);
+    playNextChunk();
   }
 
   stopVerseSpeech() {
@@ -5882,6 +5914,15 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       this.showToast(`${this.currentReaderBook} ${this.currentReaderChapter}${unit} ${pausedVerseNum}절에서 일시 정지했습니다.`);
       return;
     }
+
+    // 🌟 iOS 사파리 & 안드로이드 크롬 사용자 터치 제스처 동기 활성화
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.resume();
+      } catch (e) {}
+    }
+
     this.startChapterSpeech();
   }
 
@@ -5961,6 +6002,7 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
 
     const unit = this.getBibleChapterUnit(book);
     const gender = localStorage.getItem('calvary_bible_tts_gender') || 'male';
+    const isMale = gender === 'male';
     const speed = parseFloat(localStorage.getItem('calvary_bible_tts_speed') || '0.9');
 
     if (resumeIdx > 0) {
@@ -6008,54 +6050,82 @@ ${fallbackVerse.prayer || `사랑과 은혜의 하나님 아버지, ${fallbackVe
       const isNivShowing = this.isVerseNivOpen(book, chapter, vNum);
       const nivText = isNivShowing ? this.getNivVerseText(book, chapter, vNum) : '';
 
-      // 🌟 영어 성경 대조가 켜져 있으면 한글 낭독 중에 미리 백그라운드 사전 버퍼링
-      let enPreAudio = null;
-      if (isNivShowing && nivText) {
-        const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
-        const enTtsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
-        enPreAudio = new Audio(enTtsUrl);
-        enPreAudio.preload = 'auto';
-      }
+      // 1) 한국어 성경 낭독 (기기 내장 Web Speech API로 100% 호환 연속 낭독)
+      await new Promise((resolve) => {
+        if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
+          resolve();
+          return;
+        }
 
-      // 오디오 1회 재생 Promise 헬퍼
-      const playAudioPromise = (url, existingAudio = null) => {
-        return new Promise((resolve) => {
+        try { window.speechSynthesis.resume(); } catch (e) {}
+
+        const breathChunks = this.splitTextIntoBreaths('', speechText);
+        const voiceInfo = this.findBestKoreanVoice(isMale);
+        let cIdx = 0;
+
+        const speakChunk = () => {
           if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
-            resolve(false);
+            resolve();
             return;
           }
-          const audio = existingAudio || new Audio(url);
-          this.currentVerseAudio = audio;
+          if (cIdx >= breathChunks.length) {
+            resolve();
+            return;
+          }
 
-          audio.onended = () => {
-            this.currentVerseAudio = null;
-            resolve(true);
-          };
-          audio.onerror = () => {
-            this.currentVerseAudio = null;
-            resolve(false);
-          };
-          audio.play().catch(() => {
-            this.currentVerseAudio = null;
-            resolve(false);
-          });
-        });
-      };
+          const chunkText = breathChunks[cIdx++];
+          const utterance = new SpeechSynthesisUtterance(chunkText);
+          utterance.lang = 'ko-KR';
+          if (voiceInfo && voiceInfo.voice) utterance.voice = voiceInfo.voice;
+          utterance.pitch = isMale ? ((voiceInfo && voiceInfo.isRealMale) ? 0.85 : 0.70) : 1.0;
+          utterance.rate = speed;
 
-      // 1) 한국어 성경 낭독
-      const ttsUrl = `/api/tts?text=${encodeURIComponent(speechText)}&gender=${gender}&speed=${speed}`;
-      await playAudioPromise(ttsUrl);
+          utterance.onend = () => {
+            if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
+              resolve();
+              return;
+            }
+            setTimeout(speakChunk, 260);
+          };
+
+          utterance.onerror = () => {
+            if (!this.isSpeakingChapter || token !== this._speechQueueToken) {
+              resolve();
+              return;
+            }
+            setTimeout(speakChunk, 100);
+          };
+
+          window.speechSynthesis.speak(utterance);
+        };
+
+        speakChunk();
+      });
 
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
-      // 2) 영어 성경 대조가 켜져 있는 경우 NIV 연속 낭독 (텀을 180ms로 단축)
+      // 2) 영어 성경 대조가 켜져 있는 경우 NIV 연속 낭독
       if (isNivShowing && nivText) {
-        await new Promise(r => setTimeout(r, 180));
+        await new Promise(r => setTimeout(r, 220));
         if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
 
-        const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
-        const enTtsUrl = `/api/tts?text=${encodeURIComponent(cleanNivText)}&lang=en&gender=${gender}&speed=${speed}`;
-        await playAudioPromise(enTtsUrl, enPreAudio);
+        await new Promise((resolve) => {
+          const cleanNivText = nivText.replace(/[\(\)\[\]"']/g, '').trim();
+          if (!cleanNivText) { resolve(); return; }
+
+          try { window.speechSynthesis.resume(); } catch (e) {}
+
+          const voiceInfo = this.findBestEnglishVoice(isMale);
+          const utterance = new SpeechSynthesisUtterance(cleanNivText);
+          utterance.lang = 'en-US';
+          if (voiceInfo && voiceInfo.voice) utterance.voice = voiceInfo.voice;
+          utterance.pitch = (isMale && voiceInfo && !voiceInfo.isRealMale) ? 0.85 : 1.0;
+          utterance.rate = speed;
+
+          utterance.onend = () => resolve();
+          utterance.onerror = () => resolve();
+          window.speechSynthesis.speak(utterance);
+        });
       }
 
       if (!this.isSpeakingChapter || token !== this._speechQueueToken) return;
