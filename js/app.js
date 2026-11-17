@@ -774,11 +774,16 @@ class ShalomBibleApp {
     const curNumEl = document.getElementById('playerHymnCurNum');
     const sheetImg = document.getElementById('hymnSheetImg');
     const sheetBody = document.getElementById('hymnSheetBody');
+    const header = document.querySelector('.hymn-sheet-modal-header');
+    const footer = document.querySelector('.hymn-sheet-modal-footer');
 
     if (numEl) numEl.textContent = `새찬송가 ${hymn.num}장`;
     if (titleEl) titleEl.textContent = hymn.title;
     if (themeEl) themeEl.textContent = hymn.cat || '찬송';
     if (curNumEl) curNumEl.textContent = hymn.num;
+
+    if (header) header.classList.remove('is-hidden');
+    if (footer) footer.classList.remove('is-hidden');
 
     const pad = String(hymn.num).padStart(3, '0');
     if (sheetImg) {
@@ -798,10 +803,12 @@ class ShalomBibleApp {
       this._hymnSwipeInit = true;
       let startX = 0;
       let startY = 0;
+      let startTime = 0;
       sheetBody.addEventListener('touchstart', (e) => {
         if (e.touches && e.touches.length === 1) {
           startX = e.touches[0].clientX;
           startY = e.touches[0].clientY;
+          startTime = Date.now();
         }
       }, { passive: true });
       sheetBody.addEventListener('touchend', (e) => {
@@ -809,18 +816,55 @@ class ShalomBibleApp {
         if (e.changedTouches && e.changedTouches.length === 1) {
           const diffX = e.changedTouches[0].clientX - startX;
           const diffY = e.changedTouches[0].clientY - startY;
-          if (Math.abs(diffX) > 55 && Math.abs(diffX) > Math.abs(diffY) * 1.5) {
+          const duration = Date.now() - startTime;
+          const absX = Math.abs(diffX);
+          const absY = Math.abs(diffY);
+
+          // 1) 아래로 스와이프 (Swipe down > 65px) -> 악보 뷰어 닫기
+          if (diffY > 65 && absY > absX * 1.25) {
+            this.closeHymnPlayer();
+            return;
+          }
+          // 2) 좌/우 스와이프 (Swipe left/right > 50px) -> 다음 곡/이전 곡
+          if (absX > 50 && absX > absY * 1.25) {
             if (diffX < 0) {
               this.navHymn(1);
             } else {
               this.navHymn(-1);
             }
+            return;
+          }
+          // 3) 가벼운 탭 (Tap) -> 상/하단 바 숨김/표시 토글
+          if (absX < 8 && absY < 8 && duration < 320) {
+            this.toggleHymnControls();
           }
         }
       }, { passive: true });
     }
 
+    if (!this._hymnKeyInit) {
+      this._hymnKeyInit = true;
+      window.addEventListener('keydown', (e) => {
+        const modal = document.getElementById('modalHymnPlayer');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (e.key === 'Escape') {
+          this.closeHymnPlayer();
+        } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          this.navHymn(1);
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          this.navHymn(-1);
+        }
+      });
+    }
+
     if (modal) modal.classList.remove('hidden');
+  }
+
+  toggleHymnControls() {
+    const header = document.querySelector('.hymn-sheet-modal-header');
+    const footer = document.querySelector('.hymn-sheet-modal-footer');
+    if (header) header.classList.toggle('is-hidden');
+    if (footer) footer.classList.toggle('is-hidden');
   }
 
   navHymn(delta) {
@@ -862,12 +906,17 @@ class ShalomBibleApp {
   }
 
   closeHymnPlayer() {
+    this.triggerHapticFeedback('light');
     const modal = document.getElementById('modalHymnPlayer');
     if (modal) modal.classList.add('hidden');
     this.isHymnZoomed = false;
     const sheetImg = document.getElementById('hymnSheetImg');
     if (sheetImg) sheetImg.classList.remove('is-zoomed');
     this.updateHymnZoomIcon();
+    const header = document.querySelector('.hymn-sheet-modal-header');
+    const footer = document.querySelector('.hymn-sheet-modal-footer');
+    if (header) header.classList.remove('is-hidden');
+    if (footer) footer.classList.remove('is-hidden');
   }
 
   // ----------------------------------------------------
