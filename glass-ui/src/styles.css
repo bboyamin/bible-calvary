@@ -1,0 +1,100 @@
+@import "tailwindcss/theme.css";
+@import "tailwindcss/utilities.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* When Liquid Glass TabBar is active, hide the original static tabbar without deleting it from DOM */
+body.glass-ui-active .app-tabbar {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+body.bible-reels-open .glass-tabbar-shell {
+  display: none !important;
+}
+
+.glass-tabbar-shell {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom, 12px));
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  width: calc(100% - 24px);
+  max-width: 440px;
+  z-index: 9999;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s ease;
+  will-change: transform, opacity;
+}
+
+.glass-tabbar-shell.nav-hidden {
+  transform: translate3d(-50%, calc(100% + 32px), 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glass-tabbar-dock {
+  width: 100%;
+  height: 64px;
+  padding: 5px 6px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  align-items: center;
+  border-radius: 9999px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 0.5px solid rgba(16, 50, 59, 0.1);
+  box-shadow:
+    0 12px 32px -4px rgba(15, 23, 42, 0.12),
+    0 2px 8px -1px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="dark"] .glass-tabbar-dock {
+  background: rgba(19, 54, 64, 0.78);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 12px 32px -4px rgba(0, 0, 0, 0.42),
+    0 2px 8px -1px rgba(0, 0, 0, 0.25);
+}
+
+.glass-tabbar-btn {
+  position: relative;
+  height: 54px;
+  border: none;
+  background: transparent;
+  border-radius: 9999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  padding: 0;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: var(--font-base, -apple-system, BlinkMacSystemFont, sans-serif);
+}
+
+.glass-tabbar-btn-inner {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.glass-tabbar-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}

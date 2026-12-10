@@ -1,10 +1,12 @@
-const CACHE_NAME = 'calvary-bible-v473';
+const CACHE_NAME = 'calvary-bible-v474';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/css/styles.css',
   '/js/app.js',
   '/js/bible-reels-data.js',
+  '/assets/glass-ui/glass-ui.css',
+  '/assets/glass-ui/glass-ui.js',
   '/data/hymns.json',
   '/data/bible-full.json',
   '/data/bible-niv.json',
